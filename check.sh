@@ -6,6 +6,8 @@ export LEAN_PATH="$work"
 lean -o "$work/Statistics.olean" Statistics.lean
 lean -o $work/ScienceLean.olean ScienceLean.lean
 lean Tests.lean
+lean -o "$work/Kinematics.olean" Kinematics.lean
+lean KinematicsTests.lean
 lean GraphTests.lean
 lean -o $work/Network.olean Network.lean
 lean NetworkTests.lean
