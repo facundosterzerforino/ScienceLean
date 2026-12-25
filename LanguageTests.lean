@@ -1,5 +1,10 @@
 import Language
 open ScienceLean.Language
+def auditCase := "science T where\ninput x := 3 m/s\ninput t := 4 s\nderive d := x * t\nclaim d := 15 m ± 1 m"
+#guard (run auditCase).toOption == some ["d = 12 m", "d: contradiction under stated premises (computed 12 m, claimed 15 ± 1 m)"]
+#guard (run (auditCase.replace "15 m" "13 m")).toOption == some ["d = 12 m", "d: consistent under stated premises"]
+#guard (run (auditCase.replace "claim d" "claim x")).toOption.isNone
+#guard (run (auditCase.replace "claim" "observe")).toOption == some ["d = 12 m", "d: outside"]
 def series := "science T where\ninput x := 2 m\nnormal x := 1 m sigma 1 m\nnormal x := 5 m sigma 2 m"
 #guard (run series).toOption == some ["x: within 2 sigma", "x: within 2 sigma", "x: n=2 weighted mean=9/5 m; chi-square=13/4"]
 #guard (review "Speed 3 m/s" "science T where\ninput x := 4 m/s | Speed 3 m/s").toOption.isNone

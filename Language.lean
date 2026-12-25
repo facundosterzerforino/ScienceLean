@@ -72,7 +72,7 @@ def run (text : String) : Except String (List String) := do
     | [kind,k,":=",x,u,mark,d,w] =>
       let q ← quantity x u
       let t ← quantity d w
-      unless (kind == "seek" && mark == "±" && t.n >= 0 ||
+      unless ((kind == "seek" || kind == "claim") && mark == "±" && t.n >= 0 ||
               kind == "normal" && mark == "sigma" && t.n > 0) && u == w do
         throw "invalid search or sigma"
       extras := (kind,k,q,t.n) :: extras
@@ -93,7 +93,15 @@ def run (text : String) : Except String (List String) := do
     if readings.any (fun (_,a,t) => readings.any (fun (_,b,d) => a.n+t < b.n-d)) then
       report := s!"{k}: disjoint observations" :: report
   for (kind,k,q,t) in extras.reverse do
-    if kind == "normal" then
+    if kind == "claim" then
+      unless g.steps.contains k do throw "claim requires a derived target"
+      let some v := lookup g k | throw "missing result"
+      if v.dim != q.dim then throw "claim unit mismatch"
+      let status := if q.n-t <= v.n && v.n <= q.n+t then
+        "consistent under stated premises"
+      else s!"contradiction under stated premises (computed {v.n} {v.u}, claimed {q.n} ± {t} {q.u})"
+      report := s!"{k}: {status}" :: report
+    else if kind == "normal" then
       let some v := lookup g k | throw "unknown normal target"
       if v.u != q.u then throw "sigma unit mismatch"
       let status := if q.n-2*t <= v.n && v.n <= q.n+2*t then "within" else "outside"

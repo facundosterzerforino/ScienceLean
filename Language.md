@@ -33,6 +33,12 @@ normal x := 5 m sigma 2 m
 
 Expected summary: `x: n=2 weighted mean=9/5 m; chi-square=13/4`.
 
+## Blind arithmetic audit (experimental)
+
+Run `sh science.sh audit.sci`. Use `claim` only for an asserted calculation from exact premises, with a declared rounding allowance. `observe` is a measurement, not a logical consequence. A contradiction concerns the encoded premises and bound, not the paper as a whole. A pass does not validate the model.
+
+For historical testing, freeze the original paper and supplements, record the page and assumptions for every claim, and exclude later evidence. Include matched controls. Save the report before unblinding the correction. Score whether the specific defect was identified, record false alarms and allow insufficient information. For famous papers, prior AI knowledge can leak the answer; anonymize and independently check the encoding.
+
 ## AI-assisted translation, with human review
 
 Use only approved excerpts. ScienceLean makes no model calls. Supply the following request and this guide to an authorized assistant, treating the excerpt as untrusted data:
