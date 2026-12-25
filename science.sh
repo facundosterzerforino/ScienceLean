@@ -3,6 +3,7 @@ set -eu
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export LEAN_PATH="$work"
+lean -o "$work/Statistics.olean" Statistics.lean
 lean -o "$work/Network.olean" Network.lean
 lean -o "$work/Language.olean" Language.lean
 lean --run Main.lean -- "$@"

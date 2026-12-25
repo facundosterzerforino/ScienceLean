@@ -1,5 +1,12 @@
 import Language
 open ScienceLean.Language
+def series := "science T where\ninput x := 2 m\nnormal x := 1 m sigma 1 m\nnormal x := 5 m sigma 2 m"
+#guard (run series).toOption == some ["x: within 2 sigma", "x: within 2 sigma", "x: n=2 weighted mean=9/5 m; chi-square=13/4"]
+#guard (review "Speed 3 m/s" "science T where\ninput x := 4 m/s | Speed 3 m/s").toOption.isNone
+#guard (review "Speed 13 m/s" "science T where\ninput x := 3 m/s | Speed 13 m/s").toOption.isNone
+def ratioCase := "science T where\ninput dt := 2 s\ninput x := 6 m\nseek speed := 3 m/s ± 0 m/s"
+#guard (run ratioCase).toOption == some ["candidate only: speed := x / dt (3 m/s)"]
+#guard (run (ratioCase.replace "2 s" "0 s")).toOption == some ["speed: no matching expression"]
 def motion := "science T where\ninput x := -1.5 m\ninput t := 3 s\nderive speed := x / t\n"
 #guard (run motion).toOption == some ["speed = -1/2 m/s"]
 #guard (run (motion ++ "derive area := x * x")).toOption == some ["speed = -1/2 m/s", "area = 9/4 m²"]
@@ -9,7 +16,7 @@ def motion := "science T where\ninput x := -1.5 m\ninput t := 3 s\nderive speed 
 #guard (review "Speed 3 m/s" "science T where\ninput x := 3 m/s | invented").toOption.isNone
 def sample := "science Cart where\ninput speed := 3 m/s\ninput time := 4 s\nseek distance := 13 m ± 1 m"
 #guard (run sample).toOption == some ["candidate only: distance := speed * time (12 m)"]
-#guard (run (sample.replace "13 m" "16 m")).toOption == some ["distance: no matching product"]
+#guard (run (sample.replace "13 m" "16 m")).toOption == some ["distance: no matching expression"]
 #guard (run (sample.replace "seek distance := 13 m ± 1 m" "normal time := 8 s sigma 2 s")).toOption == some ["time: within 2 sigma"]
 def trial := "science Test where\ninput a := 2 A\ninput v := 12 V\nderive p := a * v\n"
 #guard (run (trial ++ "observe p := 23 W ± 1 W")).toOption == some ["p = 24 W", "p: within"]

@@ -1,5 +1,6 @@
 import Lean
 import Network
+import Statistics
 namespace ScienceLean.Language
 open ScienceLean.Network
 
@@ -102,12 +103,20 @@ def run (text : String) : Except String (List String) := do
       let mut found := false
       for (a,x) in xs do
         for (b,y) in xs do
-          if a < b then
-            let .ok v := combineQ "*" x y | continue
-            if v.u == q.u && q.n-t <= v.n && v.n <= q.n+t then
+          if a == b then continue
+          for op in ["*", "/", "+", "-"] do
+            if a > b && (op == "*" || op == "+") then continue
+            let .ok v := combineQ op x y | continue
+            if v.dim == q.dim && q.n-t <= v.n && v.n <= q.n+t then
               found := true
-              report := s!"candidate only: {k} := {a} * {b} ({v.n} {v.u})" :: report
-      unless found do report := s!"{k}: no matching product" :: report
+              report := s!"candidate only: {k} := {a} {op} {b} ({v.n} {v.u})" :: report
+      unless found do report := s!"{k}: no matching expression" :: report
+  for k in g.inputs ++ g.steps do
+    let samples := extras.filterMap fun (kind,name,x,s) =>
+      if kind == "normal" && name == k then some (x.n,s) else none
+    let some v := lookup g k | throw "missing prediction"
+    if let some (mean,chi) := Statistics.summary v.n samples then
+      report := s!"{k}: n={samples.length} weighted mean={mean} {v.u}; chi-square={chi}" :: report
   return report.reverse
 
 def review (paper draft : String) : Except String (List String) := do
@@ -116,6 +125,13 @@ def review (paper draft : String) : Except String (List String) := do
   for row in rows do
     let [decl,quote] := row.trim.splitOn " | " | throw "missing quote"
     if quote.trim.isEmpty || (paper.splitOn quote).length < 2 then throw "quote not found"
+    let words := tokens (quote.map fun c => if ",;:()".toList.contains c then ' ' else c)
+    let cited := fun (n u : String) => (words.zip (words.drop 1)).any fun (v,w) =>
+      v == n && (w == u || w == u ++ ".")
+    match tokens decl with
+    | ["input",_,_,n,u] => unless cited n u do throw s!"uncited quantity: {n} {u}"
+    | [_,_,_,n,u,_,d,w] => unless cited n u && cited d w do throw "uncited measurement or uncertainty"
+    | _ => pure ()
     lines := decl :: lines
   let data ← run (String.intercalate "\n" lines.reverse)
   return "DRAFT: check meaning and assumptions manually" :: data
