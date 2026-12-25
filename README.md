@@ -1,5 +1,7 @@
 # ScienceLean
 
+Start with [the language guide](Language.md) and `circuit.sci`. The Docker check below runs the language, synthetic paper review and Lean proof tests.
+
 **What still follows if this observation changes?**
 
 Lean 4 prototype · Two conditional proofs and a synthetic observation replay.

@@ -1,0 +1,5 @@
+science Cart where
+input speed := 3 m/s | 3 m/s
+input duration := 4 s | 4 s
+derive distance := speed * duration | Displacement was modeled as speed times duration.
+observe distance := 13 m ± 1 m | The tracker read 13 m with a tolerance of 1 m.

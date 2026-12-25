@@ -1,0 +1,1 @@
+A cart traveled at 3 m/s for 4 s. Displacement was modeled as speed times duration. The tracker read 13 m with a tolerance of 1 m.

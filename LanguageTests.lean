@@ -1,0 +1,15 @@
+import Language
+open ScienceLean.Language
+#guard (review "Speed 3 m/s" "science T where\ninput x := 3 m/s | Speed 3 m/s").toOption.isSome
+#guard (review "Speed 3 m/s" "science T where\ninput x := 3 m/s | invented").toOption.isNone
+def sample := "science Cart where\ninput speed := 3 m/s\ninput time := 4 s\nseek distance := 13 m ± 1 m"
+#guard (run sample).toOption == some ["candidate only: distance := speed * time (12 m)"]
+#guard (run (sample.replace "13 m" "16 m")).toOption == some ["distance: no matching product"]
+#guard (run (sample.replace "seek distance := 13 m ± 1 m" "normal time := 8 s sigma 2 s")).toOption == some ["time: within 2 sigma"]
+def trial := "science Test where\ninput a := 2 A\ninput v := 12 V\nderive p := a * v\n"
+#guard (run (trial ++ "observe p := 23 W ± 1 W")).toOption == some ["p = 24 W", "p: within"]
+#guard (run (trial ++ "observe p := 23 W ± 1 V")).toOption == none
+#guard (run (trial ++ "observe p := 23 W ± -1 W")).toOption == none
+#guard (run (trial ++ "observe p := 23 W ± 0 W\nobserve p := 24 W ± 0 W")).toOption == some ["p = 24 W", "p: outside", "p: within", "p: disjoint observations"]
+#guard (run "science T where\ninput x := 3 m\ninput y := 4 s\nderive z := x + y").toOption == none
+#guard (run "science T where\ninput x := 3 m\ninput y := 4 m\nderive z := x + y").toOption == some ["z = 7 m"]
