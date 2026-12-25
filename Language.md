@@ -50,3 +50,18 @@ Save the excerpt and draft separately. Replace `circuit.sci` in the run command 
 ## Roadmap boundary
 
 The original formal proofs apply to the named examples only. DSL reports are computed, not proof certificates. Full-paper ingestion, automatic model invocation, general equation discovery, uncertainty propagation and persistent provenance remain future work.
+
+## Conservation checks (experimental)
+
+Run `sh science.sh balances.sci`. A balance checks the explicit premise that the stock at the start plus all inputs equals the final stock plus all outputs, up to a hard bound on aggregate error. Use five nonnegative named quantities in identical units, all covering the same system and time window:
+
+```text
+science Cycle where
+input stored := 2.5 J
+input feed := 0 J
+input work := 1.25 J
+input cap := 0.05 J
+balance energy := stored + feed - work = stored within cap
+```
+
+Result: `energy: missing supply >= 6/5 J`. At least 1.2 J must be explained if the premises hold. A missing sink instead means more input than recorded storage and outflow can explain. Compatible means only that no extra flow is needed. The cap is not a standard deviation. The CLI scales rational values to a common integer unit before calling `ScienceLib.Budget.assess`; the integer rule has Lean proofs, the parser and scaling bridge have executable tests. No assumption here determines which instrument or premise is at fault.

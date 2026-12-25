@@ -1,6 +1,7 @@
 import Lean
 import Network
 import Statistics
+import Conservation
 namespace ScienceLean.Language
 open ScienceLean.Network
 
@@ -52,16 +53,35 @@ def formula (name a op b : String) : Formula Q := ⟨name,[a,b],fun
 
 def tokens (s : String) := (s.trim.splitOn " ").filter (· != "")
 
+/-- Scale exact rationals to common nonnegative integer ticks for the verified rule. -/
+def budgetReport (g : Graph Q) (keys : List String) : Except String String := do
+  let qs ← keys.mapM fun k => do
+    let some x := lookup g k | throw s!"missing balance term: {k}"
+    if x.n < 0 then throw "negative balance term"
+    pure x
+  let first :: _ := qs | throw "empty balance"
+  unless qs.all (fun x => x.dim == first.dim) do throw "balance unit mismatch"
+  let scale := qs.foldl (fun acc x => acc*x.n.den) 1
+  let [a,i,o,b,e] := qs.map (fun x => x.n.num.natAbs * (scale / x.n.den))
+    | throw "five balance terms required"
+  match ScienceLib.Budget.assess a i o b e with
+  | .compatible => return "compatible"
+  | .missingSupply n => return s!"missing supply >= {Lean.mkRat n scale} {first.u}"
+  | .missingSink n => return s!"missing sink >= {Lean.mkRat n scale} {first.u}"
+
 def run (text : String) : Except String (List String) := do
   let header :: rows := (text.splitOn "\n").map tokens | throw "empty"
   let ["science",_,"where"] := header | throw "expected science NAME where"
   let mut extras : List (String × String × Q × Lean.Rat) := []
+  let mut budgets : List (String × List String) := []
   let mut xs := []
   let mut fs := []
   let mut obs : List (String × Q × Lean.Rat) := []
   for row in rows do
     match row with
     | [] => pure ()
+    | ["balance",label,":=",a,"+",i,"-",o,"=",b,"within",cap] =>
+      budgets := (label,[a,i,o,b,cap]) :: budgets
     | ["input",k,":=",x,u] => xs := (k, ← quantity x u) :: xs
     | ["derive",k,":=",a,op,b] => fs := formula k a op b :: fs
     | ["observe",k,":=",x,u,"±",d,w] =>
@@ -125,6 +145,9 @@ def run (text : String) : Except String (List String) := do
     let some v := lookup g k | throw "missing prediction"
     if let some (mean,chi) := Statistics.summary v.n samples then
       report := s!"{k}: n={samples.length} weighted mean={mean} {v.u}; chi-square={chi}" :: report
+  for (label,keys) in budgets.reverse do
+    let result ← budgetReport g keys
+    report := s!"{label}: {result}" :: report
   return report.reverse
 
 def review (paper draft : String) : Except String (List String) := do

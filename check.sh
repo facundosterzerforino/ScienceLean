@@ -8,14 +8,19 @@ lean -o $work/ScienceLean.olean ScienceLean.lean
 lean Tests.lean
 lean -o "$work/Kinematics.olean" Kinematics.lean
 lean KinematicsTests.lean
+lean -o "$work/Conservation.olean" Conservation.lean
 lean -o "$work/ScienceLib.olean" ScienceLib.lean
 lean GreekTests.lean
+lean ConservationTests.lean
 lean GraphTests.lean
 lean -o $work/Network.olean Network.lean
 lean NetworkTests.lean
 lean Demo.lean
 lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
+test "$(sh science.sh balances.sci)" = "cycle: missing supply >= 6/5 J
+watershed: missing sink >= 6 m³
+population: compatible"
 test "$(sh science.sh --version)" = "ScienceLean 1.0.0"
 test "$(sh science.sh circuit.sci)" = "power = 24 W
 energy = 120 J

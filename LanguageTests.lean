@@ -1,5 +1,10 @@
 import Language
 open ScienceLean.Language
+def engine := "science Cycle where\ninput stored := 2.5 J\ninput feed := 0 J\ninput work := 1.25 J\ninput cap := 0.05 J\nbalance energy := stored + feed - work = stored within cap"
+#guard (run engine).toOption == some ["energy: missing supply >= 6/5 J"]
+#guard (run (engine.replace "1.25 J" "0.05 J")).toOption == some ["energy: compatible"]
+#guard (run (engine.replace "0.05 J" "0.05 W")).toOption.isNone
+#guard (run (engine.replace "1.25 J" "-1 J")).toOption.isNone
 def auditCase := "science T where\ninput x := 3 m/s\ninput t := 4 s\nderive d := x * t\nclaim d := 15 m ± 1 m"
 #guard (run auditCase).toOption == some ["d = 12 m", "d: contradiction under stated premises (computed 12 m, claimed 15 ± 1 m)"]
 #guard (run (auditCase.replace "15 m" "13 m")).toOption == some ["d = 12 m", "d: consistent under stated premises"]

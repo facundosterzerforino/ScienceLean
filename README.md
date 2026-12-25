@@ -58,4 +58,6 @@ Replace `sh science.sh circuit.sci` with `sh check.sh` for the full test suite.
 
 No model calls, telemetry or account needed. The examples use synthetic data.
 
+**Try the conservation examples:** `sh science.sh balances.sci` checks an energy cycle, a watershed and a population census with the same [verified rule](Conservation.lean).
+
 **Explore:** [ScienceLib · historical challenges](ScienceLib.md) · [Benchmark](benchmark/README.md) · [Language guide](Language.md) · [Graph examples](NetworkTests.lean) · [Original design](Design.md) · [Related work](PriorArt.md)
