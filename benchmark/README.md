@@ -18,3 +18,7 @@ One target per file. The runner reads only the model files, not key.tsv. The sco
 This is a regression suite, not blind accuracy. Add cases with fresh IDs, provenance and a separate expected row. Keep old cases fixed. For a blind round, have an independent curator withhold the key and later papers, mix matched controls, freeze the original source versions and predictions, then compare the specific explanations against the corrections. Score data extraction separately from arithmetic. Never reuse published cases as unseen tests.
 
 [1] https://arxiv.org/abs/1109.4897v1 — OPERA, abstract, September 22, 2011.
+
+## Independent numerical stress test
+
+With Docker and Python 3.10+ on the host, run `python -I -B benchmark/differential.py` (100 models), or set `--seconds 60`. The script uses only the Python standard library, mounts the source read-only and compares reports from an offline Lean worker against `fractions.Fraction`. Checks include decimal arithmetic, dimensional products and quotients, graph order, tolerance edges, repeated readings with unequal errors and invalid operations. Rerun a failing case first with `--seed NUMBER`. Store the git revision and Python version with the seed. These are generated software checks, not independent scientific observations.
