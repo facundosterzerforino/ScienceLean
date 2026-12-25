@@ -21,7 +21,18 @@ ScienceLean proposes a small language embedded in Lean 4. A scientist writes a m
 - [Language sketch and worked examples](Design.md) — motion and population accounting, using synthetic data.
 - [Related work](PriorArt.md) — where existing projects overlap and what to test before building more.
 
-## First milestone
+## Dependency replay
+
+Start at `initial` and pass each returned `.state` to `replay`. The immutable snapshots allow branching. `.steps` records computations run, even when the result stays the same.
+
+```lean
+#eval (replay initial (.speed ⟨225⟩)).steps
+-- distance → motionCheck
+```
+
+The fixed graph in `ScienceLean.lean` also routes position directly to motionCheck and the no-migration assumption to populationCheck. The duration stays at four seconds. Rules are manually ordered, not inferred from arbitrary Lean code. Use replay rather than editing cached fields. The original cart theorem is specific to 300 cm/s; it does not certify a revised speed.
+
+## Original milestone
 
 Implement the two examples as ordinary Lean definitions before adding syntax. Check the conditional theorems, inspect their axioms, and run the comparison cases in the design. Then change one observation and show a reader exactly which results changed. If a scientist needs to read the proof code to understand why, the report needs work.
 

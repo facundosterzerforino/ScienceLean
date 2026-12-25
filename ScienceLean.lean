@@ -63,4 +63,58 @@ def island : Prediction .individuals :=
   ⟨"island/year1", (population 100 12 5).get (by decide), ⟨0⟩, .assumed⟩
 def census : Reading .individuals := ⟨island.caseId, "census", 1, ⟨107⟩⟩
 
+inductive Node where
+  | position | speed | distance | motionCheck | migration | populationCheck
+  deriving BEq, Repr
+
+structure Snapshot where
+  speed : Quantity .cmPerSec := ⟨300⟩
+  distance : Quantity .cm := cart.expected
+  migration : Scope := island.scope
+  populationCheck : Verdict := assess island (some census)
+  position : Reading .cm := tracker
+  motionCheck : Verdict := assess cart (some tracker)
+
+def initial : Snapshot := {}
+
+inductive Change where
+  | speed (v : Quantity .cmPerSec)
+  | migration (noMigration : Scope)
+  | position (reading : Reading .cm)
+
+structure Replay where
+  state : Snapshot
+  steps : List Node
+
+-- Rules run once in topological order; each output can trigger later rules.
+structure Rule where
+  output : Node
+  parents : List Node
+  update : Snapshot → Snapshot
+
+def rules : List Rule := [
+  ⟨.distance, [.speed], fun s => {s with distance := displacement s.speed ⟨4⟩}⟩,
+  ⟨.motionCheck, [.position, .distance], fun s =>
+    {s with motionCheck := assess {cart with expected := s.distance} (some s.position)}⟩,
+  ⟨.populationCheck, [.migration], fun s =>
+    {s with populationCheck := assess {island with scope := s.migration} (some census)}⟩]
+
+def propagate (root : Node) (s : Snapshot) : Replay :=
+  rules.foldl (fun acc rule =>
+    if rule.parents.any (fun n => n == root || acc.steps.contains n) then
+      ⟨rule.update acc.state, acc.steps ++ [rule.output]⟩
+    else acc) (⟨s, []⟩ : Replay)
+
+def replay (s : Snapshot) : Change → Replay
+  | .position r => propagate .position {s with position := r}
+
+  | .speed v => propagate .speed {s with speed := v}
+  | .migration m => propagate .migration {s with migration := m}
+
+theorem position_preserves_distance (s : Snapshot) (r : Reading .cm) :
+    (replay s (.position r)).state.distance = s.distance := by rfl
+
+theorem speed_preserves_census (s : Snapshot) (v : Quantity .cmPerSec) :
+    (replay s (.speed v)).state.populationCheck = s.populationCheck := by rfl
+
 end ScienceLean
