@@ -8,7 +8,7 @@ from time import monotonic
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = 'leanprovercommunity/lean4@sha256:d61f7052fa82e7e726db46984ef4f11c84525eabd4a8d1d20ba80f1ccee34018'
-BUILD = 'set -eu\nexport LEAN_PATH=/tmp\nfor f in Network Statistics Conservation Language; do lean -o /tmp/$f.olean $f.lean; done\nlean --run benchmark/Worker.lean'
+BUILD = 'set -eu\nexport LEAN_PATH=/tmp\nfor f in Network Statistics Bounds Conservation Language; do lean -o /tmp/$f.olean $f.lean; done\nlean --run benchmark/Worker.lean'
 
 
 def dec(n):

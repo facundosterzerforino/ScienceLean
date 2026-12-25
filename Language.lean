@@ -2,6 +2,7 @@ import Lean
 import Network
 import Statistics
 import Conservation
+import Bounds
 namespace ScienceLean.Language
 open ScienceLean.Network
 
@@ -69,10 +70,26 @@ def budgetReport (g : Graph Q) (keys : List String) : Except String String := do
   | .missingSupply n => return s!"missing supply >= {Lean.mkRat n scale} {first.u}"
   | .missingSink n => return s!"missing sink >= {Lean.mkRat n scale} {first.u}"
 
+def compareReport (g : Graph Q) (keys : List String) : Except String String := do
+  let qs ← keys.mapM fun k => do
+    let some x := lookup g k | throw s!"missing comparison term: {k}"
+    return x
+  let first :: _ := qs | throw "empty comparison"
+  unless qs.all (fun x => x.dim == first.dim) do throw "comparison unit mismatch"
+  let scale := qs.foldl (fun acc x => acc*x.n.den) 1
+  let [a,r,b,s] := qs.map (fun x => x.n.num * Int.ofNat (scale / x.n.den))
+    | throw "expected four comparison terms"
+  match ScienceLib.Bounds.classify (a-r) (a+r) (b-s) (b+s) with
+  | .invalid => throw "negative comparison radius"
+  | .overlap => return "intervals overlap"
+  | .below n => return s!"first below by >= {Lean.mkRat n scale} {first.u}"
+  | .above n => return s!"first above by >= {Lean.mkRat n scale} {first.u}"
+
 def run (text : String) : Except String (List String) := do
   let header :: rows := (text.splitOn "\n").map tokens | throw "empty"
   let ["science",_,"where"] := header | throw "expected science NAME where"
   let mut extras : List (String × String × Q × Lean.Rat) := []
+  let mut comparisons : List (String × List String) := []
   let mut budgets : List (String × List String) := []
   let mut xs := []
   let mut fs := []
@@ -80,6 +97,8 @@ def run (text : String) : Except String (List String) := do
   for row in rows do
     match row with
     | [] => pure ()
+    | ["compare",label,":=",a,"±",r,"vs",b,"±",s] =>
+      comparisons := (label,[a,r,b,s]) :: comparisons
     | ["balance",label,":=",a,"+",i,"-",o,"=",b,"within",cap] =>
       budgets := (label,[a,i,o,b,cap]) :: budgets
     | ["input",k,":=",x,u] => xs := (k, ← quantity x u) :: xs
@@ -147,6 +166,9 @@ def run (text : String) : Except String (List String) := do
       report := s!"{k}: n={samples.length} weighted mean={mean} {v.u}; chi-square={chi}" :: report
   for (label,keys) in budgets.reverse do
     let result ← budgetReport g keys
+    report := s!"{label}: {result}" :: report
+  for (label,keys) in comparisons.reverse do
+    let result ← compareReport g keys
     report := s!"{label}: {result}" :: report
   return report.reverse
 

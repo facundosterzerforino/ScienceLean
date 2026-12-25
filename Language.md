@@ -65,3 +65,16 @@ balance energy := stored + feed - work = stored within cap
 ```
 
 Result: `energy: missing supply >= 6/5 J`. At least 1.2 J must be explained if the premises hold. A missing sink instead means more input than recorded storage and outflow can explain. Compatible means only that no extra flow is needed. The cap is not a standard deviation. The CLI scales rational values to a common integer unit before calling `ScienceLib.Budget.assess`; the integer rule has Lean proofs, the parser and scaling bridge have executable tests. No assumption here determines which instrument or premise is at fault.
+
+## Compare two hard bounds (experimental)
+
+```text
+science Timing where
+input a := -0.2 s
+input ra := 0.1 s
+input b := 0.2 s
+input rb := 0.1 s
+compare time := a ± ra vs b ± rb
+```
+
+Output: `time: first below by >= 1/5 s`. Signed centers and nonnegative radii must share units. Endpoints are included. Overlap means the intervals have a shared value, not that the readings are identical. Do not substitute standard deviations for hard bounds. `Bounds.lean` proves the minimum gap in either direction and existence of a shared value on overlap for integer ticks. Rational scaling and parsing are tested separately.

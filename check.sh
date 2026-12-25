@@ -9,8 +9,10 @@ lean Tests.lean
 lean -o "$work/Kinematics.olean" Kinematics.lean
 lean KinematicsTests.lean
 lean -o "$work/Conservation.olean" Conservation.lean
+lean -o "$work/Bounds.olean" Bounds.lean
 lean -o "$work/ScienceLib.olean" ScienceLib.lean
 lean GreekTests.lean
+lean BoundsTests.lean
 lean ConservationTests.lean
 lean GraphTests.lean
 lean -o $work/Network.olean Network.lean

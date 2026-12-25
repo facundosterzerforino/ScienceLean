@@ -1,6 +1,7 @@
 import Kinematics
 import Statistics
 import Conservation
+import Bounds
 
 namespace ScienceLib
 

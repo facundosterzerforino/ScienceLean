@@ -1,5 +1,11 @@
 import Language
 open ScienceLean.Language
+def compareCase := "science Timing where\ninput a := -0.2 s\ninput ra := 0.1 s\ninput b := 0.2 s\ninput rb := 0.1 s\ncompare time := a ± ra vs b ± rb"
+#guard (run compareCase).toOption == some ["time: first below by >= 1/5 s"]
+#guard (run (compareCase.replace "a ± ra vs b ± rb" "b ± rb vs a ± ra")).toOption == some ["time: first above by >= 1/5 s"]
+#guard (run (compareCase.replace "0.1 s" "0.2 s")).toOption == some ["time: intervals overlap"]
+#guard (run (compareCase.replace "0.1 s" "-0.1 s")).toOption.isNone
+#guard (run (compareCase.replace "0.1 s" "0.1 m")).toOption.isNone
 def engine := "science Cycle where\ninput stored := 2.5 J\ninput feed := 0 J\ninput work := 1.25 J\ninput cap := 0.05 J\nbalance energy := stored + feed - work = stored within cap"
 #guard (run engine).toOption == some ["energy: missing supply >= 6/5 J"]
 #guard (run (engine.replace "1.25 J" "0.05 J")).toOption == some ["energy: compatible"]
