@@ -21,6 +21,19 @@ ScienceLean proposes a small language embedded in Lean 4. A scientist writes a m
 - [Language sketch and worked examples](Design.md) — motion and population accounting, using synthetic data.
 - [Related work](PriorArt.md) — where existing projects overlap and what to test before building more.
 
+## Declare your own graph
+
+Import `Network` and open `ScienceLean.Network`. A `Formula α` names an output, lists its inputs in argument order, and computes a value or an error. See `NetworkTests.lean` for a complete electrical model. In a Lean `do` block with `Except String`:
+
+```lean
+let g ← build [("volts", 12), ("amps", 2), ("seconds", 5)] [energy, power]
+let h ← revise g "amps" 3
+-- lookup g "joules" = some 120; lookup h "joules" = some 180
+-- h.steps = ["watts", "joules"]
+```
+
+`build` sorts formulas and rejects duplicate names, missing parents and cycles. `revise` accepts only input names and evaluates descendants once in dependency order. Use `lookup` for cached results. A failed computation returns an error without mutating the previous graph. Each graph uses one value type: the electrical example uses natural numbers and does not check units. The typed examples below remain separate.
+
 ## Dependency replay
 
 Start at `initial` and pass each returned `.state` to `replay`. The immutable snapshots allow branching. `.steps` records computations run, even when the result stays the same.
