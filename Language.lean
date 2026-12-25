@@ -1,29 +1,48 @@
+import Lean
 import Network
 namespace ScienceLean.Language
 open ScienceLean.Network
 
 structure Q where
-  n : Int
-  u : String
+  n : Lean.Rat
+  dim : List Int
 
-def units := ["V", "A", "s", "W", "J", "m", "m/s", "N", "kg", "m/s²", "individuals"]
+-- Exponents of kg, m, s, A, individuals, respectively.
+def units : List (String × List Int) := [
+  ("1",[0,0,0,0,0]), ("kg",[1,0,0,0,0]), ("m",[0,1,0,0,0]),
+  ("s",[0,0,1,0,0]), ("A",[0,0,0,1,0]), ("individuals",[0,0,0,0,1]),
+  ("m²",[0,2,0,0,0]), ("m³",[0,3,0,0,0]), ("Hz",[0,0,-1,0,0]),
+  ("m/s",[0,1,-1,0,0]), ("m/s²",[0,1,-2,0,0]), ("N",[1,1,-2,0,0]),
+  ("J",[1,2,-2,0,0]), ("W",[1,2,-3,0,0]), ("V",[1,2,-3,-1,0]),
+  ("Pa",[1,-1,-2,0,0]), ("Ω",[1,2,-3,-2,0])]
 
-def products := [("V", "A", "W"), ("W", "s", "J"), ("m/s", "s", "m"),
-  ("N", "m", "J"), ("kg", "m/s²", "N"), ("m/s²", "s", "m/s")]
+def Q.u (q : Q) : String := Id.run do
+  for (name,d) in units do
+    if d == q.dim then return name
+  let parts := (["kg","m","s","A","individuals"].zip q.dim).filter (·.2 != 0)
+  return String.intercalate "·" (parts.map fun (k,e) => s!"{k}^{e}")
+
+def number (x : String) : Option Lean.Rat := do
+  match x.splitOn "." with
+  | [n] => return Lean.mkRat (← n.toInt?) 1
+  | [a,b] =>
+    guard (a.toInt?.isSome && b.toNat?.isSome)
+    return Lean.mkRat (← (a ++ b).toInt?) (10 ^ b.length)
+  | _ => none
 
 def quantity (x u : String) : Except String Q := do
-  unless units.contains u do throw s!"unknown unit: {u}"
-  let some n := x.toInt? | throw s!"expected integer: {x}"
-  return ⟨n,u⟩
+  let some dim := units.lookup u | throw s!"unknown unit: {u}"
+  let some n := number x | throw s!"expected decimal: {x}"
+  return ⟨n,dim⟩
 
 def combineQ (op : String) (a b : Q) : Except String Q := do
-  if op == "*" then
-    for (x,y,z) in products do
-      if (a.u == x && b.u == y) || (a.u == y && b.u == x) then
-        return ⟨a.n*b.n,z⟩
-  if a.u == b.u then
-    if op == "+" then return ⟨a.n+b.n,a.u⟩
-    if op == "-" then return ⟨a.n-b.n,a.u⟩
+  if op == "*" then return ⟨a.n*b.n, List.zipWith (· + ·) a.dim b.dim⟩
+  if op == "/" then
+    if b.n == 0 then throw "division by zero"
+    return ⟨a.n/b.n, List.zipWith (· - ·) a.dim b.dim⟩
+  if a.dim == b.dim then
+    if op == "+" then return ⟨a.n+b.n,a.dim⟩
+    if op == "-" then return ⟨a.n-b.n,a.dim⟩
   throw s!"unsupported: {a.u} {op} {b.u}"
 
 def formula (name a op b : String) : Formula Q := ⟨name,[a,b],fun
@@ -35,10 +54,10 @@ def tokens (s : String) := (s.trim.splitOn " ").filter (· != "")
 def run (text : String) : Except String (List String) := do
   let header :: rows := (text.splitOn "\n").map tokens | throw "empty"
   let ["science",_,"where"] := header | throw "expected science NAME where"
-  let mut extras : List (String × String × Q × Int) := []
+  let mut extras : List (String × String × Q × Lean.Rat) := []
   let mut xs := []
   let mut fs := []
-  let mut obs : List (String × Q × Int) := []
+  let mut obs : List (String × Q × Lean.Rat) := []
   for row in rows do
     match row with
     | [] => pure ()

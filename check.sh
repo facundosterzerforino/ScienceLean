@@ -1,13 +1,24 @@
 #!/bin/sh
 set -eu
-export LEAN_PATH=/tmp
-lean -o /tmp/ScienceLean.olean ScienceLean.lean
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export LEAN_PATH="$work"
+lean -o $work/ScienceLean.olean ScienceLean.lean
 lean Tests.lean
 lean GraphTests.lean
-lean -o /tmp/Network.olean Network.lean
+lean -o $work/Network.olean Network.lean
 lean NetworkTests.lean
 lean Demo.lean
-lean -o /tmp/Language.olean Language.lean
+lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
-lean --run Main.lean circuit.sci
-lean --run Main.lean review sample.txt sample.draft
+test "$(sh science.sh --version)" = "ScienceLean 1.0.0"
+test "$(sh science.sh circuit.sci)" = "power = 24 W
+energy = 120 J
+energy: within"
+printf '%s\n' 'science Bad where' 'input x := 1 m' 'input t := 0 s' 'derive speed := x / t' > "$work/bad.sci"
+if sh science.sh "$work/bad.sci" > "$work/log" 2>&1; then exit 1; fi
+grep -q 'division by zero' "$work/log"
+test "$(sh science.sh review sample.txt sample.draft)" = "DRAFT: check meaning and assumptions manually
+distance = 12 m
+distance: within"
+printf '%s\n' 'ScienceLean checks passed.'

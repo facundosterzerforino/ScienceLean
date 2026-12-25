@@ -1,5 +1,10 @@
 import Language
 open ScienceLean.Language
+def motion := "science T where\ninput x := -1.5 m\ninput t := 3 s\nderive speed := x / t\n"
+#guard (run motion).toOption == some ["speed = -1/2 m/s"]
+#guard (run (motion ++ "derive area := x * x")).toOption == some ["speed = -1/2 m/s", "area = 9/4 m²"]
+#guard (run (motion.replace "3 s" "0 s")).toOption.isNone
+#guard (run "science T where\ninput x := 0.1 m\ninput y := 0.2 m\nderive z := x + y\nobserve z := 0.3 m ± 0 m").toOption == some ["z = 3/10 m", "z: within"]
 #guard (review "Speed 3 m/s" "science T where\ninput x := 3 m/s | Speed 3 m/s").toOption.isSome
 #guard (review "Speed 3 m/s" "science T where\ninput x := 3 m/s | invented").toOption.isNone
 def sample := "science Cart where\ninput speed := 3 m/s\ninput time := 4 s\nseek distance := 13 m ± 1 m"
