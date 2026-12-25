@@ -58,4 +58,4 @@ Replace `sh science.sh circuit.sci` with `sh check.sh` for the full test suite.
 
 No model calls, telemetry or account needed. The examples use synthetic data.
 
-**Explore:** [Benchmark](benchmark/README.md) · [Language guide](Language.md) · [Graph examples](NetworkTests.lean) · [Original design](Design.md) · [Related work](PriorArt.md)
+**Explore:** [ScienceLib · historical challenges](ScienceLib.md) · [Benchmark](benchmark/README.md) · [Language guide](Language.md) · [Graph examples](NetworkTests.lean) · [Original design](Design.md) · [Related work](PriorArt.md)

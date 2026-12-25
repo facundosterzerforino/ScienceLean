@@ -8,6 +8,8 @@ lean -o $work/ScienceLean.olean ScienceLean.lean
 lean Tests.lean
 lean -o "$work/Kinematics.olean" Kinematics.lean
 lean KinematicsTests.lean
+lean -o "$work/ScienceLib.olean" ScienceLib.lean
+lean GreekTests.lean
 lean GraphTests.lean
 lean -o $work/Network.olean Network.lean
 lean NetworkTests.lean
