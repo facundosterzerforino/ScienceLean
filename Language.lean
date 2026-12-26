@@ -3,6 +3,7 @@ import Network
 import Statistics
 import Conservation
 import Bounds
+import Laws
 namespace ScienceLean.Language
 open ScienceLean.Network
 
@@ -10,19 +11,20 @@ structure Q where
   n : Lean.Rat
   dim : List Int
 
--- Exponents of kg, m, s, A, individuals, respectively.
+-- Exponents of kg, m, s, A, individuals, K, respectively.
 def units : List (String × List Int) := [
-  ("1",[0,0,0,0,0]), ("kg",[1,0,0,0,0]), ("m",[0,1,0,0,0]),
-  ("s",[0,0,1,0,0]), ("A",[0,0,0,1,0]), ("individuals",[0,0,0,0,1]),
-  ("m²",[0,2,0,0,0]), ("m³",[0,3,0,0,0]), ("Hz",[0,0,-1,0,0]),
-  ("m/s",[0,1,-1,0,0]), ("m/s²",[0,1,-2,0,0]), ("N",[1,1,-2,0,0]),
-  ("J",[1,2,-2,0,0]), ("W",[1,2,-3,0,0]), ("V",[1,2,-3,-1,0]),
-  ("Pa",[1,-1,-2,0,0]), ("Ω",[1,2,-3,-2,0])]
+  ("1",[0,0,0,0,0,0]), ("kg",[1,0,0,0,0,0]), ("m",[0,1,0,0,0,0]),
+  ("s",[0,0,1,0,0,0]), ("A",[0,0,0,1,0,0]), ("individuals",[0,0,0,0,1,0]),
+  ("m²",[0,2,0,0,0,0]), ("m³",[0,3,0,0,0,0]), ("Hz",[0,0,-1,0,0,0]),
+  ("m/s",[0,1,-1,0,0,0]), ("m/s²",[0,1,-2,0,0,0]), ("N",[1,1,-2,0,0,0]),
+  ("J",[1,2,-2,0,0,0]), ("W",[1,2,-3,0,0,0]), ("V",[1,2,-3,-1,0,0]),
+  ("Pa",[1,-1,-2,0,0,0]), ("Ω",[1,2,-3,-2,0,0]),
+  ("K",[0,0,0,0,0,1]), ("J/K",[1,2,-2,0,0,-1]), ("m³/s²",[0,3,-2,0,0,0])]
 
 def Q.u (q : Q) : String := Id.run do
   for (name,d) in units do
     if d == q.dim then return name
-  let parts := (["kg","m","s","A","individuals"].zip q.dim).filter (·.2 != 0)
+  let parts := (["kg","m","s","A","individuals","K"].zip q.dim).filter (·.2 != 0)
   return String.intercalate "·" (parts.map fun (k,e) => s!"{k}^{e}")
 
 def number (x : String) : Option Lean.Rat := do
@@ -85,9 +87,16 @@ def compareReport (g : Graph Q) (keys : List String) : Except String String := d
   | .below n => return s!"first below by >= {Lean.mkRat n scale} {first.u}"
   | .above n => return s!"first above by >= {Lean.mkRat n scale} {first.u}"
 
+def lawNode (name rule : String) (args : List String) : Formula Q :=
+  ⟨name,args,fun qs => do
+    let (n,u) ← ScienceLib.Laws.evaluate rule (qs.map fun q => (q.n,q.u))
+    let some d := units.lookup u | throw s!"unknown result unit: {u}"
+    return ⟨n,d⟩⟩
+
 def run (text : String) : Except String (List String) := do
   let header :: rows := (text.splitOn "\n").map tokens | throw "empty"
   let ["science",_,"where"] := header | throw "expected science NAME where"
+  let mut groups : List (String × String) := []
   let mut extras : List (String × String × Q × Lean.Rat) := []
   let mut comparisons : List (String × List String) := []
   let mut budgets : List (String × List String) := []
@@ -97,6 +106,10 @@ def run (text : String) : Except String (List String) := do
   for row in rows do
     match row with
     | [] => pure ()
+    | "law" :: k :: "for" :: target :: ":=" :: rule :: args =>
+      groups := (target,k) :: groups
+      fs := lawNode k rule args :: fs
+    | "law" :: k :: ":=" :: rule :: args => fs := lawNode k rule args :: fs
     | ["compare",label,":=",a,"±",r,"vs",b,"±",s] =>
       comparisons := (label,[a,r,b,s]) :: comparisons
     | ["balance",label,":=",a,"+",i,"-",o,"=",b,"within",cap] =>
@@ -170,6 +183,16 @@ def run (text : String) : Except String (List String) := do
   for (label,keys) in comparisons.reverse do
     let result ← compareReport g keys
     report := s!"{label}: {result}" :: report
+  let mut previous : List (String × String × Q) := []
+  for (target,k) in groups.reverse do
+    let some q := lookup g k | throw "missing prediction"
+    for (label,name,x) in previous do
+      if target != label then continue
+      if q.dim != x.dim then throw s!"{target}: incompatible prediction units"
+      let line := if q.n == x.n then s!"agree {name} vs {k}"
+        else s!"conflict {name} vs {k} ({x.n} vs {q.n} {q.u})"
+      report := s!"{target}: {line}" :: report
+    previous := (target,k,q) :: previous
   return report.reverse
 
 def review (paper draft : String) : Except String (List String) := do

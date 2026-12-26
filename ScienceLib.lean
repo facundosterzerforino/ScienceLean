@@ -2,6 +2,7 @@ import Kinematics
 import Statistics
 import Conservation
 import Bounds
+import Laws
 
 namespace ScienceLib
 

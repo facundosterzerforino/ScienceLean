@@ -10,8 +10,10 @@ lean -o "$work/Kinematics.olean" Kinematics.lean
 lean KinematicsTests.lean
 lean -o "$work/Conservation.olean" Conservation.lean
 lean -o "$work/Bounds.olean" Bounds.lean
+lean -o "$work/Laws.olean" Laws.lean
 lean -o "$work/ScienceLib.olean" ScienceLib.lean
 lean GreekTests.lean
+lean LawsTests.lean
 lean BoundsTests.lean
 lean ConservationTests.lean
 lean GraphTests.lean
@@ -20,6 +22,12 @@ lean NetworkTests.lean
 lean Demo.lean
 lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
+test "$(sh science.sh theories.sci)" = "inputPower = 24 W
+thrust = 6 N
+mechanical = 30 W
+supplied = 24 J
+delivered = 30 J
+motor: missing supply >= 6 J"
 test "$(sh science.sh balances.sci)" = "cycle: missing supply >= 6/5 J
 watershed: missing sink >= 6 m³
 population: compatible"

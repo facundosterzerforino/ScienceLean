@@ -16,7 +16,7 @@ normal displacement := 13 m sigma 1 m
 seek alternative := 13 m ± 1 m
 ```
 
-Values use exact rational arithmetic. Non-integers print as fractions. No scientific notation or implicit unit conversions. Addition and subtraction require equal dimensions. Multiplication and division add and subtract exponents; zero divisors are rejected. Unit tokens: `1 kg m s A individuals m² m³ Hz m/s m/s² N J W V Pa Ω`. Other derived dimensions print as exponent products but are not accepted as input tokens. A dimensional match alone does not establish physical meaning.
+Values use exact rational arithmetic. Non-integers print as fractions. No scientific notation or implicit unit conversions. Addition and subtraction require equal dimensions. Multiplication and division add and subtract exponents; zero divisors are rejected. Unit tokens: `1 kg m s A individuals m² m³ K J/K m³/s² Hz m/s m/s² N J W V Pa Ω`. Other derived dimensions print as exponent products but are not accepted as input tokens. A dimensional match alone does not establish physical meaning.
 
 Inputs are treated as exact; the language cannot infer constant speed or validate the model's applicability. Derived values use Network.build; the CLI rebuilds each file. Use Network.revise for incremental updates in Lean.
 
@@ -78,3 +78,34 @@ compare time := a ± ra vs b ± rb
 ```
 
 Output: `time: first below by >= 1/5 s`. Signed centers and nonnegative radii must share units. Endpoints are included. Overlap means the intervals have a shared value, not that the readings are identical. Do not substitute standard deviations for hard bounds. `Bounds.lean` proves the minimum gap in either direction and existence of a shared value on overlap for integer ticks. Rational scaling and parsing are tested separately.
+## Laws and shared predictions (experimental)
+
+`law name := rule arg ...` produces a graph node. Arguments are node names and can be declared later. `law name for target := rule arg ...` also groups exact predictions of the same quantity in the same case. Every pair in a group is checked; different dimensions are rejected. Labeling separate situations as one target would create a spurious conflict. For uncertain measurements use `compare`, not exact agreement.
+
+```text
+science Load where
+input i := 2 A
+input r := 6 Ω
+input v := 10 V
+law source for heat := electric v i
+law resistor for heat := joule i r
+```
+
+This gives 20 W versus 24 W. Under steady DC, passive sign convention and a single ideal resistive load these cannot both be its dissipation. Change 10 V to 12 V for agreement. Agreement does not establish independence.
+
+| Rule | Ordered inputs → result | Model |
+|---|---|---|
+| force | kg, m/s² → N | one axis, positive constant mass, net force |
+| gravity | m³/s², m → m/s² | positive gravitational parameter and radius, point-source magnitude μ/r² |
+| ohm | A, Ω → V | ideal resistor, V = IR |
+| electric | V, A → W | DC power VI |
+| joule | A, Ω → W | resistive dissipation I²R |
+| wave | m, Hz → m/s | positive wavelength and frequency, phase speed |
+| medium | 1 → m/s | phase speed c/n for positive index, not signal speed |
+| carnot | K, K → 1 | reversible efficiency 1 − cold/hot, hot > cold > 0 |
+| entropy | J, K → J/K | reversible isothermal transfer, signed heat into system |
+| bayes | 1, 1, 1 → 1 | prior P(H), P(E given H), P(E given not H); nonzero evidence |
+
+`sh science.sh theories.sci` models a motor delivering constant thrust to a moving mass over one second. The specified speed is the **mean** speed over that interval (initial speed 4 m/s, final speed 6 m/s). With no stored energy change or auxiliary supply, 30 J of mechanical work cannot come from 24 J of electrical energy. Losses would only increase the shortfall.
+
+`Laws.lean` contains separate conditional proofs and exact rational evaluators. The proofs do not certify the whole interpreter. Users still choose the laws and declare which predictions describe the same target.

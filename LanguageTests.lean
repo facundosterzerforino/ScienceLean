@@ -41,3 +41,9 @@ def trial := "science Test where\ninput a := 2 A\ninput v := 12 V\nderive p := a
 #guard (run (trial ++ "observe p := 23 W ± 0 W\nobserve p := 24 W ± 0 W")).toOption == some ["p = 24 W", "p: outside", "p: within", "p: disjoint observations"]
 #guard (run "science T where\ninput x := 3 m\ninput y := 4 s\nderive z := x + y").toOption == none
 #guard (run "science T where\ninput x := 3 m\ninput y := 4 m\nderive z := x + y").toOption == some ["z = 7 m"]
+def loadModel := "science Load where\ninput i := 2 A\ninput r := 6 Ω\ninput v := 10 V\nlaw source for heat := electric v i\nlaw resistor for heat := joule i r"
+#guard (run loadModel).toOption == some ["source = 20 W", "resistor = 24 W", "heat: conflict source vs resistor (20 vs 24 W)"]
+#guard (run (loadModel.replace "10 V" "12 V")).toOption == some ["source = 24 W", "resistor = 24 W", "heat: agree source vs resistor"]
+#guard (run (loadModel.replace "joule" "ohm")).toOption.isNone
+#guard (run "science Engine where\ninput h := 600 K\ninput c := 300 K\nlaw efficiency := carnot h c").toOption == some ["efficiency = 1/2 1"]
+#guard (run "science Earth where\ninput mu := 36 m³/s²\ninput r := 3 m\ninput m := 2 kg\nlaw weight := force m g\nlaw g := gravity mu r").toOption == some ["g = 4 m/s²", "weight = 8 N"]
