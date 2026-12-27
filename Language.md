@@ -152,3 +152,14 @@ power: reconsider ideal resistor
 Extra tolerance is the least increase in the hard radius at a fixed center to contain every prediction individually. Even with a radius of 4 W, the exact predictions disagree. Do not inflate measurement uncertainty to resolve this.
 
 Separately, holding the original claim and raw values fixed, each `reconsider` line is an alternative inclusion-minimal set of catalog assumptions to withdraw. A `+` means withdraw together. A path is disabled if any of its assumptions is withdrawn. The algorithm covers both claim conflicts and unequal prediction pairs. Identical assumption labels are shared. A withdrawal leaving no predictions is flagged, not evidence of agreement. These alternatives neither identify a faulty instrument nor prove a replacement model. `minimumExpansion` proves the bound for integer ticks; the rational evaluator and subset enumeration are regression tested.
+## Bounded counterexamples (experimental)
+
+Run `sh science.sh counterexample.sci`. Two models calibrated at 1 m give 36 m/s² there. This query tests their exact equality:
+
+```text
+counterexample proposed vs reference varying radius from 1 to 3 step 1 m
+```
+
+At 2 m the inverse-distance proposal gives 18 m/s² and inverse-square gravity gives 9 m/s². This refutes equality, not either model independently.
+
+The final unit applies to all three numbers. Each trial revises one raw input from the original graph; other inputs stay fixed. The positive step generates at most 1,000 exact points up to and including the upper bound if reached. The first mismatch ends the search. Invalid evaluations abort; absence of a mismatch proves nothing beyond the grid. Other reports and observations refer to the original model and do not constrain hypothetical trials. Run sweeps outside paper review.

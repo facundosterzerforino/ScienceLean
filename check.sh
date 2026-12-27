@@ -22,6 +22,11 @@ lean NetworkTests.lean
 lean Demo.lean
 lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
+test "$(sh science.sh counterexample.sci)" = "t2 = 1 s^2
+factor = 36 m^2·s^-2
+proposed = 36 m/s²
+reference = 36 m/s²
+counterexample at radius = 2 m: proposed = 18 m/s² vs reference = 9 m/s²"
 test "$(sh science.sh theories.sci)" = "inputPower = 24 W
 thrust = 6 N
 mechanical = 30 W

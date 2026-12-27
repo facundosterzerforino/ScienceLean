@@ -112,9 +112,40 @@ private def auditReport (mode : String) (xs : List (String × Q)) (goal : String
     let assumptions := String.intercalate "; " path.premises
     return s!"{goal}: {verdict} via {path.path} = {n} {w} if {assumptions}"
 
+private structure Sweep where
+  lhs : String
+  rhs : String
+  key : String
+  start : Q
+  stop : Q
+  stride : Q
+
+private def witness (g : Graph Q) (s : Sweep) : Except String String := do
+  let some orig := lookup g s.key | throw "unknown sweep input"
+  unless g.inputs.contains s.key && orig.dim == s.start.dim do throw "invalid sweep input or unit"
+  let lo := s.start.n
+  let hi := s.stop.n
+  let step := s.stride.n
+  if step <= 0 || hi < lo then throw "invalid sweep range"
+  if lo + 1000*step <= hi then throw "sweep exceeds 1000 points"
+  let mut x := lo
+  let mut count := 0
+  for _ in [:1000] do
+    if x > hi then break
+    let trial ← revise g s.key {orig with n := x}
+    let some a := lookup trial s.lhs | throw "unknown first model"
+    let some b := lookup trial s.rhs | throw "unknown second model"
+    if a.dim != b.dim then throw "incompatible model units"
+    if a.n != b.n then
+      return s!"counterexample at {s.key} = {x} {orig.u}: {s.lhs} = {a.n} {a.u} vs {s.rhs} = {b.n} {b.u}"
+    count := count + 1
+    x := x + step
+  return s!"no counterexample in {count} sampled points (not a proof)"
+
 def run (text : String) : Except String (List String) := do
   let header :: rows := (text.splitOn "\n").map tokens | throw "empty"
   let ["science",_,"where"] := header | throw "expected science NAME where"
+  let mut sweeps : List Sweep := []
   let mut audits : List (String × String × Q × Lean.Rat × List String) := []
   let mut groups : List (String × String) := []
   let mut extras : List (String × String × Q × Lean.Rat) := []
@@ -135,6 +166,8 @@ def run (text : String) : Except String (List String) := do
       let cap ← quantity d w
       if u != w || cap.n < 0 then throw "invalid audit tolerance"
       audits := (mode,goal,← quantity x u,cap.n,keys) :: audits
+    | ["counterexample",a,"vs",b,"varying",k,"from",lo,"to",hi,"step",d,u] =>
+      sweeps := ⟨a,b,k,← quantity lo u,← quantity hi u,← quantity d u⟩ :: sweeps
     | ["compare",label,":=",a,"±",r,"vs",b,"±",s] =>
       comparisons := (label,[a,r,b,s]) :: comparisons
     | ["balance",label,":=",a,"+",i,"-",o,"=",b,"within",cap] =>
@@ -221,6 +254,7 @@ def run (text : String) : Except String (List String) := do
   for (mode,goal,q,cap,keys) in audits.reverse do
     for line in ← auditReport mode xs goal q cap keys do
       report := line :: report
+  for s in sweeps.reverse do report := (← witness g s) :: report
   return report.reverse
 
 def review (paper draft : String) : Except String (List String) := do
@@ -233,6 +267,7 @@ def review (paper draft : String) : Except String (List String) := do
     let cited := fun (n u : String) => (words.zip (words.drop 1)).any fun (v,w) =>
       v == n && (w == u || w == u ++ ".")
     match tokens decl with
+    | "counterexample" :: _ => throw "run hypothetical sweeps outside source review"
     | ["input",_,_,n,u] => unless cited n u do throw s!"uncited quantity: {n} {u}"
     | mode :: _ :: ":=" :: n :: u :: "±" :: d :: w :: "using" :: _ =>
       unless mode == "audit" || mode == "diagnose" do throw "unknown audit mode"

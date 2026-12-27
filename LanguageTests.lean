@@ -67,3 +67,11 @@ def diag := probe.replace "audit" "diagnose"
 #guard (run (diag.replace "voltage current resistance" "current")).toOption == some ["power: insufficient inputs"]
 #guard (run (diag.replace "20 W ± 0 W using voltage current resistance" "21 W ± 0.5 W using voltage current")).toOption == some ["power: minimum extra tolerance 1/2 W", "power: reconsider DC passive sign (no prediction remains)"]
 #guard (run ((diag.replace "10 V" "12 V").replace "20 W" "24 W")).toOption == some ["power: consistent under stated premises"]
+def sweep := "science Fall where\ninput mu := 36 m³/s²\ninput radius := 1 m\ninput scale := 36 m²\ninput time := 1 s\nderive t2 := time * time\nderive factor := scale / t2\nderive proposed := factor / radius\nlaw reference := gravity mu radius\ncounterexample proposed vs reference varying radius from 1 to 3 step 1 m"
+#guard (run sweep).toOption.map List.getLast? == some (some "counterexample at radius = 2 m: proposed = 18 m/s² vs reference = 9 m/s²")
+#guard (run ((sweep.replace "proposed vs" "reference vs").replace "3 step 1" "1.3 step 0.1")).toOption.map List.getLast? == some (some "no counterexample in 4 sampled points (not a proof)")
+#guard (run (sweep.replace "step 1" "step 0")).toOption.isNone
+#guard (run (sweep.replace "step 1 m" "step 1 s")).toOption.isNone
+#guard (run (sweep.replace "to 3" "to 1001")).toOption.isNone
+#guard (run (sweep.replace "from 1" "from 0")).toOption.isNone
+#guard (run (sweep.replace "proposed vs" "radius vs")).toOption.isNone
