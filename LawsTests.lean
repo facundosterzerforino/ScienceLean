@@ -21,3 +21,5 @@ open ScienceLib.Laws
 #print axioms entropyBound
 #print axioms speedDeterminesFrequency
 #print axioms posteriorBound
+#guard revisions [["A","B"],["A","C"]] == [["B","C"],["A"]]
+#print axioms minimumExpansion

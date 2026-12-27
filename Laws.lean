@@ -116,4 +116,47 @@ def search (facts : List (String × Value)) (goal : String) : Nat → Except Str
         results := results ++ [⟨v,s!"{rule.name}({names})",(args.bind (·.premises)) ++ [rule.premise]⟩]
     return results
 
+-- Enumerate only the small, trusted catalog vocabulary, never raw input names.
+private def subsets : List String → List (List String)
+  | [] => [[]]
+  | p :: ps => let rest := subsets ps; rest ++ rest.map (p :: ·)
+
+-- Each conflict must lose a premise. Keep every inclusion-minimal alternative.
+def revisions (conflicts : List (List String)) : List (List String) :=
+  let hits := fun (s : List String) => conflicts.all fun edge => edge.any (s.contains ·)
+  (subsets conflicts.join.eraseDups).filter fun s =>
+    hits s && s.all fun x => !(hits (s.erase x))
+
+def diagnose (goal unit : String) (center cap : Lean.Rat) (paths : List Prediction) : List String := Id.run do
+  let first :: _ := paths | return [s!"{goal}: insufficient inputs"]
+  let mut low := first.value.1
+  let mut high := low
+  let mut conflicts := []
+  for p in paths do
+    let x := p.value.1
+    if x < low then low := x
+    if high < x then high := x
+    if x < center-cap || center+cap < x then conflicts := p.premises :: conflicts
+    for other in paths do
+      if x < other.value.1 then conflicts := (p.premises ++ other.premises) :: conflicts
+  if conflicts.isEmpty then return [s!"{goal}: consistent under stated premises"]
+  let below := center-cap-low
+  let above := high-center-cap
+  let extra := if above > below then above else below
+  let mut lines := [s!"{goal}: minimum extra tolerance {if extra > 0 then extra else 0} {unit}"]
+  if low < high then
+    lines := lines ++ [s!"{goal}: prediction spread {high-low} {unit}; claim changes alone cannot reconcile"]
+  for choice in revisions conflicts do
+    let names := String.intercalate " + " choice
+    let empty := paths.all fun p => p.premises.any (choice.contains ·)
+    let note := if empty then " (no prediction remains)" else ""
+    lines := lines ++ [s!"{goal}: reconsider {names}{note}"]
+  return lines
+
+-- Hard tolerances, in a common integer tick scale.
+theorem minimumExpansion (center cap low high extra : Int) :
+    max 0 (max (center-cap-low) (high-center-cap)) ≤ extra ↔
+    0 ≤ extra ∧ center-(cap+extra) ≤ low ∧ high ≤ center+(cap+extra) := by
+  omega
+
 end ScienceLib.Laws

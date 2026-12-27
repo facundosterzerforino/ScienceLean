@@ -61,3 +61,9 @@ def probe := "science Load where\naudit power := 20 W ± 0 W using voltage curre
 #guard (run "science T where\ninput hot := 600 K\ninput cold := 300 K\naudit idealEfficiency := 0.5 1 ± 0 1 using hot cold").toOption == some ["idealEfficiency: within via carnot(hot,cold) = 1/2 1 if reversible two-reservoir engine"]
 #guard (run "science T where\ninput heat := 30 J\ninput temperature := 300 K\naudit entropyChange := 0.1 J/K ± 0 J/K using heat temperature").toOption == some ["entropyChange: within via entropy(heat,temperature) = 1/10 J/K if reversible isothermal transfer"]
 #guard (run "science B where\ninput prior := 0.1 1\ninput likelihood := 0.9 1\ninput alternative := 0.1 1\naudit posterior := 0.9 1 ± 0 1 using prior likelihood alternative").toOption == some ["posterior: conflict via bayes(prior,likelihood,alternative) = 1/2 1 if complementary hypotheses"]
+def diag := probe.replace "audit" "diagnose"
+#guard (run diag).toOption == some ["power: minimum extra tolerance 4 W", "power: prediction spread 4 W; claim changes alone cannot reconcile", "power: reconsider ideal resistor"]
+#guard (run (diag.replace "0 W using" "4 W using")).toOption == some ["power: minimum extra tolerance 0 W", "power: prediction spread 4 W; claim changes alone cannot reconcile", "power: reconsider ideal resistor", "power: reconsider DC passive sign"]
+#guard (run (diag.replace "voltage current resistance" "current")).toOption == some ["power: insufficient inputs"]
+#guard (run (diag.replace "20 W ± 0 W using voltage current resistance" "21 W ± 0.5 W using voltage current")).toOption == some ["power: minimum extra tolerance 1/2 W", "power: reconsider DC passive sign (no prediction remains)"]
+#guard (run ((diag.replace "10 V" "12 V").replace "20 W" "24 W")).toOption == some ["power: consistent under stated premises"]

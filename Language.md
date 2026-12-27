@@ -135,3 +135,20 @@ The target selects candidate rules; the number being checked never enters the se
 | posterior | prior likelihood alternative |
 
 The hard tolerance is inclusive. Insufficient inputs mean no prediction, not agreement. Invalid units or invalid evaluated arguments reject the audit. Same units do not imply the same role. The user must check the assumptions printed for each path. Here VI gives 20 W but the ideal resistor model gives 24 W. Joule heating and substituting Ohm’s law into VI share premises: these are not independent votes. No physical cause is inferred. The search is regression tested, not formally proved complete.
+## Assumption diagnosis (experimental)
+
+Replace `audit` in `discovery.sci` with `diagnose`, keeping the same inputs:
+
+```text
+diagnose power := 20 W ± 0 W using voltage current resistance
+```
+
+```text
+power: minimum extra tolerance 4 W
+power: prediction spread 4 W; claim changes alone cannot reconcile
+power: reconsider ideal resistor
+```
+
+Extra tolerance is the least increase in the hard radius at a fixed center to contain every prediction individually. Even with a radius of 4 W, the exact predictions disagree. Do not inflate measurement uncertainty to resolve this.
+
+Separately, holding the original claim and raw values fixed, each `reconsider` line is an alternative inclusion-minimal set of catalog assumptions to withdraw. A `+` means withdraw together. A path is disabled if any of its assumptions is withdrawn. The algorithm covers both claim conflicts and unequal prediction pairs. Identical assumption labels are shared. A withdrawal leaving no predictions is flagged, not evidence of agreement. These alternatives neither identify a faulty instrument nor prove a replacement model. `minimumExpansion` proves the bound for integer ticks; the rational evaluator and subset enumeration are regression tested.

@@ -93,7 +93,7 @@ def lawNode (name rule : String) (args : List String) : Formula Q :=
     let some d := units.lookup u | throw s!"unknown result unit: {u}"
     return ⟨n,d⟩⟩
 
-private def auditReport (xs : List (String × Q)) (goal : String) (q : Q)
+private def auditReport (mode : String) (xs : List (String × Q)) (goal : String) (q : Q)
     (cap : Lean.Rat) (keys : List String) : Except String (List String) := do
   let some u := ScienceLib.Laws.roles.lookup goal | throw "unknown audit target"
   unless ScienceLib.Laws.catalog.any (·.target == goal) && q.u == u do throw "invalid target or units"
@@ -104,9 +104,10 @@ private def auditReport (xs : List (String × Q)) (goal : String) (q : Q)
     return (k,(x.n,x.u))
   let paths ← ScienceLib.Laws.search facts goal 2
   if paths.isEmpty then return [s!"{goal}: insufficient inputs"]
+  if paths.any (·.value.2 != u) then throw "catalog unit mismatch"
+  if mode == "diagnose" then return ScienceLib.Laws.diagnose goal u q.n cap paths
   paths.mapM fun path => do
     let (n,w) := path.value
-    if w != u then throw "catalog unit mismatch"
     let verdict := if n < q.n-cap || q.n+cap < n then "conflict" else "within"
     let assumptions := String.intercalate "; " path.premises
     return s!"{goal}: {verdict} via {path.path} = {n} {w} if {assumptions}"
@@ -114,7 +115,7 @@ private def auditReport (xs : List (String × Q)) (goal : String) (q : Q)
 def run (text : String) : Except String (List String) := do
   let header :: rows := (text.splitOn "\n").map tokens | throw "empty"
   let ["science",_,"where"] := header | throw "expected science NAME where"
-  let mut audits : List (String × Q × Lean.Rat × List String) := []
+  let mut audits : List (String × String × Q × Lean.Rat × List String) := []
   let mut groups : List (String × String) := []
   let mut extras : List (String × String × Q × Lean.Rat) := []
   let mut comparisons : List (String × List String) := []
@@ -129,10 +130,11 @@ def run (text : String) : Except String (List String) := do
       groups := (target,k) :: groups
       fs := lawNode k rule args :: fs
     | "law" :: k :: ":=" :: rule :: args => fs := lawNode k rule args :: fs
-    | "audit" :: goal :: ":=" :: x :: u :: "±" :: d :: w :: "using" :: keys =>
+    | mode :: goal :: ":=" :: x :: u :: "±" :: d :: w :: "using" :: keys =>
+      unless mode == "audit" || mode == "diagnose" do throw "unknown audit mode"
       let cap ← quantity d w
       if u != w || cap.n < 0 then throw "invalid audit tolerance"
-      audits := (goal,← quantity x u,cap.n,keys) :: audits
+      audits := (mode,goal,← quantity x u,cap.n,keys) :: audits
     | ["compare",label,":=",a,"±",r,"vs",b,"±",s] =>
       comparisons := (label,[a,r,b,s]) :: comparisons
     | ["balance",label,":=",a,"+",i,"-",o,"=",b,"within",cap] =>
@@ -216,8 +218,8 @@ def run (text : String) : Except String (List String) := do
         else s!"conflict {name} vs {k} ({x.n} vs {q.n} {q.u})"
       report := s!"{target}: {line}" :: report
     previous := (target,k,q) :: previous
-  for (goal,q,cap,keys) in audits.reverse do
-    for line in ← auditReport xs goal q cap keys do
+  for (mode,goal,q,cap,keys) in audits.reverse do
+    for line in ← auditReport mode xs goal q cap keys do
       report := line :: report
   return report.reverse
 
@@ -232,7 +234,8 @@ def review (paper draft : String) : Except String (List String) := do
       v == n && (w == u || w == u ++ ".")
     match tokens decl with
     | ["input",_,_,n,u] => unless cited n u do throw s!"uncited quantity: {n} {u}"
-    | "audit" :: _ :: ":=" :: n :: u :: "±" :: d :: w :: "using" :: _ =>
+    | mode :: _ :: ":=" :: n :: u :: "±" :: d :: w :: "using" :: _ =>
+      unless mode == "audit" || mode == "diagnose" do throw "unknown audit mode"
       unless cited n u && cited d w do throw "uncited audit claim or tolerance"
     | [_,_,_,n,u,_,d,w] => unless cited n u && cited d w do throw "uncited measurement or uncertainty"
     | _ => pure ()
