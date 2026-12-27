@@ -109,3 +109,29 @@ This gives 20 W versus 24 W. Under steady DC, passive sign convention and a sing
 `sh science.sh theories.sci` models a motor delivering constant thrust to a moving mass over one second. The specified speed is the **mean** speed over that interval (initial speed 4 m/s, final speed 6 m/s). With no stored energy change or auxiliary supply, 30 J of mechanical work cannot come from 24 J of electrical energy. Losses would only increase the shortfall.
 
 `Laws.lean` contains separate conditional proofs and exact rational evaluators. The proofs do not certify the whole interpreter. Users still choose the laws and declare which predictions describe the same target.
+## Automatic law selection (experimental)
+
+Run `sh science.sh discovery.sci`. No law names are required:
+
+```text
+science Load where
+input voltage := 10 V
+input current := 2 A
+input resistance := 6 Ω
+audit power := 20 W ± 0 W using voltage current resistance
+```
+
+The target selects candidate rules; the number being checked never enters the search. Use these exact input names for roles, in any order. Include only raw inputs for the same system and conditions. Never supply the target itself. Search follows up to two laws per path, including alternatives to supplied intermediates.
+
+| Target | Input roles |
+|---|---|
+| power | voltage current, or current resistance |
+| voltage | current resistance |
+| acceleration | mu radius |
+| force | mass acceleration, or mass mu radius for gravity alone along the inward axis |
+| phaseSpeed | wavelength frequency, or index |
+| idealEfficiency | hot cold |
+| entropyChange | heat temperature |
+| posterior | prior likelihood alternative |
+
+The hard tolerance is inclusive. Insufficient inputs mean no prediction, not agreement. Invalid units or invalid evaluated arguments reject the audit. Same units do not imply the same role. The user must check the assumptions printed for each path. Here VI gives 20 W but the ideal resistor model gives 24 W. Joule heating and substituting Ohm’s law into VI share premises: these are not independent votes. No physical cause is inferred. The search is regression tested, not formally proved complete.

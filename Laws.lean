@@ -67,4 +67,53 @@ theorem speedDeterminesFrequency (l f₁ f₂ v : Nat) (hl : 0 < l)
 theorem posteriorBound (yes no like alt : Nat) :
     yes*like ≤ yes*like + no*alt := Nat.le_add_right _ _
 
+-- Search by quantity role, never by dimension alone.
+structure Rule where
+  name : String
+  target : String
+  needs : List String
+  premise : String
+
+def catalog : List Rule := [
+  ⟨"force","force",["mass","acceleration"],"constant mass on one axis"⟩,
+  ⟨"gravity","acceleration",["mu","radius"],"point source radial magnitude"⟩,
+  ⟨"ohm","voltage",["current","resistance"],"ideal resistor"⟩,
+  ⟨"electric","power",["voltage","current"],"DC passive sign"⟩,
+  ⟨"joule","power",["current","resistance"],"ideal resistor"⟩,
+  ⟨"wave","phaseSpeed",["wavelength","frequency"],"same wave"⟩,
+  ⟨"medium","phaseSpeed",["index"],"phase index at wave frequency"⟩,
+  ⟨"carnot","idealEfficiency",["hot","cold"],"reversible two-reservoir engine"⟩,
+  ⟨"entropy","entropyChange",["heat","temperature"],"reversible isothermal transfer"⟩,
+  ⟨"bayes","posterior",["prior","likelihood","alternative"],"complementary hypotheses"⟩]
+
+def roles : List (String × String) := [
+  ("mass","kg"),("acceleration","m/s²"),("force","N"),("mu","m³/s²"),("radius","m"),
+  ("voltage","V"),("current","A"),("resistance","Ω"),("power","W"),
+  ("wavelength","m"),("frequency","Hz"),("index","1"),("phaseSpeed","m/s"),
+  ("hot","K"),("cold","K"),("idealEfficiency","1"),("temperature","K"),("heat","J"),
+  ("entropyChange","J/K"),("prior","1"),("likelihood","1"),("alternative","1"),("posterior","1")]
+
+structure Prediction where
+  value : Value
+  path : String
+  premises : List String
+
+-- Enumerate each argument combination, including alternative derivations.
+def combinations : List (List Prediction) → List (List Prediction)
+  | [] => [[]]
+  | xs :: rest => xs.bind fun x => (combinations rest).map (x :: ·)
+
+def search (facts : List (String × Value)) (goal : String) : Nat → Except String (List Prediction)
+  | 0 => pure <| facts.filterMap fun (k,v) => if k == goal then some ⟨v,k,[]⟩ else none
+  | depth+1 => do
+    let mut results : List Prediction := facts.filterMap fun (k,v) => if k == goal then some ⟨v,k,[]⟩ else none
+    for rule in catalog do
+      if rule.target != goal then continue
+      let choices ← rule.needs.mapM fun k => search facts k depth
+      for args in combinations choices do
+        let v ← evaluate rule.name (args.map (·.value))
+        let names := String.intercalate "," (args.map (·.path))
+        results := results ++ [⟨v,s!"{rule.name}({names})",(args.bind (·.premises)) ++ [rule.premise]⟩]
+    return results
+
 end ScienceLib.Laws

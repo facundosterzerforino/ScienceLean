@@ -60,6 +60,8 @@ No model calls, telemetry or account needed. The examples use synthetic data.
 
 **Try the conservation examples:** `sh science.sh balances.sci` checks an energy cycle, a watershed and a population census with the same [verified rule](Conservation.lean).
 
+**Automatic law selection:** `sh science.sh discovery.sci` checks a power claim without naming any laws. [Audit syntax and limits](Language.md#automatic-law-selection-experimental).
+
 **Try cross-model reasoning:** `sh science.sh theories.sci` checks an electric motor against mechanical work and energy conservation. See [the ten laws](Language.md#laws-and-shared-predictions-experimental).
 
 **Explore:** [ScienceLib · historical challenges](ScienceLib.md) · [Benchmark](benchmark/README.md) · [Language guide](Language.md) · [Graph examples](NetworkTests.lean) · [Original design](Design.md) · [Related work](PriorArt.md)

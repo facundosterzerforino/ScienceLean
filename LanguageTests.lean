@@ -47,3 +47,17 @@ def loadModel := "science Load where\ninput i := 2 A\ninput r := 6 Ω\ninput v :
 #guard (run (loadModel.replace "joule" "ohm")).toOption.isNone
 #guard (run "science Engine where\ninput h := 600 K\ninput c := 300 K\nlaw efficiency := carnot h c").toOption == some ["efficiency = 1/2 1"]
 #guard (run "science Earth where\ninput mu := 36 m³/s²\ninput r := 3 m\ninput m := 2 kg\nlaw weight := force m g\nlaw g := gravity mu r").toOption == some ["g = 4 m/s²", "weight = 8 N"]
+def probe := "science Load where\naudit power := 20 W ± 0 W using voltage current resistance\ninput current := 2 A\ninput resistance := 6 Ω\ninput voltage := 10 V"
+#guard (run probe).toOption == some ["power: within via electric(voltage,current) = 20 W if DC passive sign", "power: conflict via electric(ohm(current,resistance),current) = 24 W if ideal resistor; DC passive sign", "power: conflict via joule(current,resistance) = 24 W if ideal resistor"]
+#guard (run (probe.replace "voltage current resistance" "current")).toOption == some ["power: insufficient inputs"]
+#guard (run (probe.replace "voltage current resistance" "current resistance voltage power" )).toOption.isNone
+#guard (run (probe.replace "10 V" "10 A")).toOption.isNone
+#guard (run (probe.replace "20 W" "20 J")).toOption.isNone
+#guard (run (probe.replace "6 Ω" "-6 Ω")).toOption.isNone
+#guard (run "science Fall where\ninput mu := 36 m³/s²\ninput radius := 3 m\ninput mass := 2 kg\naudit force := 7 N ± 1 N using mass radius mu").toOption == some ["force: within via force(mass,gravity(mu,radius)) = 8 N if point source radial magnitude; constant mass on one axis"]
+#guard (run ((probe ++ "\ninput power := 20 W").replace "using voltage" "using power voltage")).toOption.isNone
+#guard (run (probe.replace "0 W using" "-1 W using")).toOption.isNone
+#guard (run "science Light where\ninput index := 2 1\ninput frequency := 100 Hz\ninput wavelength := 2 m\naudit phaseSpeed := 200 m/s ± 0 m/s using index frequency wavelength").toOption == some ["phaseSpeed: within via wave(wavelength,frequency) = 200 m/s if same wave", "phaseSpeed: conflict via medium(index) = 149896229 m/s if phase index at wave frequency"]
+#guard (run "science T where\ninput hot := 600 K\ninput cold := 300 K\naudit idealEfficiency := 0.5 1 ± 0 1 using hot cold").toOption == some ["idealEfficiency: within via carnot(hot,cold) = 1/2 1 if reversible two-reservoir engine"]
+#guard (run "science T where\ninput heat := 30 J\ninput temperature := 300 K\naudit entropyChange := 0.1 J/K ± 0 J/K using heat temperature").toOption == some ["entropyChange: within via entropy(heat,temperature) = 1/10 J/K if reversible isothermal transfer"]
+#guard (run "science B where\ninput prior := 0.1 1\ninput likelihood := 0.9 1\ninput alternative := 0.1 1\naudit posterior := 0.9 1 ± 0 1 using prior likelihood alternative").toOption == some ["posterior: conflict via bayes(prior,likelihood,alternative) = 1/2 1 if complementary hypotheses"]
