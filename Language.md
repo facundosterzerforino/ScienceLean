@@ -163,3 +163,12 @@ counterexample proposed vs reference varying radius from 1 to 3 step 1 m
 At 2 m the inverse-distance proposal gives 18 m/s² and inverse-square gravity gives 9 m/s². This refutes equality, not either model independently.
 
 The final unit applies to all three numbers. Each trial revises one raw input from the original graph; other inputs stay fixed. The positive step generates at most 1,000 exact points up to and including the upper bound if reached. The first mismatch ends the search. Invalid evaluations abort; absence of a mismatch proves nothing beyond the grid. Other reports and observations refer to the original model and do not constrain hypothetical trials. Run sweeps outside paper review.
+## Experiment design (experimental)
+
+`sh science.sh design.sci` compares possible readings on the entire counterexample grid:
+
+```text
+design proposed vs reference varying radius from 1 to 3 step 0.5 m error 1 m/s²
+```
+
+The last line reports the largest gap between closed reading intervals, with ties going to the first setting. The score is the absolute prediction difference minus twice the shared absolute error bound. This assumes exact inputs and predictions with a constant hard measurement error, not a standard deviation. Touching intervals are inconclusive. If no point separates the models, the tool reports the strict error threshold or identical predictions. The result is limited to the sampled grid, not an optimum over continuous settings.

@@ -22,6 +22,11 @@ lean NetworkTests.lean
 lean Demo.lean
 lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
+test "$(lean --run Main.lean -- design.sci)" = "t2 = 1 s^2
+factor = 36 m^2·s^-2
+proposed = 36 m/s²
+reference = 36 m/s²
+best of 5: radius = 2 m; proposed [17,19] vs reference [8,10] m/s²; gap 7 m/s²"
 test "$(sh science.sh counterexample.sci)" = "t2 = 1 s^2
 factor = 36 m^2·s^-2
 proposed = 36 m/s²

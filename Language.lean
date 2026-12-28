@@ -119,8 +119,9 @@ private structure Sweep where
   start : Q
   stop : Q
   stride : Q
+  bound : Option Q
 
-private def witness (g : Graph Q) (s : Sweep) : Except String String := do
+private def sweepReport (g : Graph Q) (s : Sweep) : Except String String := do
   let some orig := lookup g s.key | throw "unknown sweep input"
   unless g.inputs.contains s.key && orig.dim == s.start.dim do throw "invalid sweep input or unit"
   let lo := s.start.n
@@ -128,6 +129,8 @@ private def witness (g : Graph Q) (s : Sweep) : Except String String := do
   let step := s.stride.n
   if step <= 0 || hi < lo then throw "invalid sweep range"
   if lo + 1000*step <= hi then throw "sweep exceeds 1000 points"
+  let mut largest : Lean.Rat := -1
+  let mut best := ""
   let mut x := lo
   let mut count := 0
   for _ in [:1000] do
@@ -136,10 +139,22 @@ private def witness (g : Graph Q) (s : Sweep) : Except String String := do
     let some a := lookup trial s.lhs | throw "unknown first model"
     let some b := lookup trial s.rhs | throw "unknown second model"
     if a.dim != b.dim then throw "incompatible model units"
-    if a.n != b.n then
+    if let some err := s.bound then
+      if err.dim != a.dim || err.n < 0 then throw "invalid measurement error"
+      let delta := if a.n > b.n then a.n-b.n else b.n-a.n
+      if delta > largest then
+        largest := delta
+        let band := fun (q : Q) => s!"[{q.n-err.n},{q.n+err.n}]"
+        best := s!"{s.key} = {x} {orig.u}; {s.lhs} {band a} vs {s.rhs} {band b} {a.u}"
+    else if a.n != b.n then
       return s!"counterexample at {s.key} = {x} {orig.u}: {s.lhs} = {a.n} {a.u} vs {s.rhs} = {b.n} {b.u}"
     count := count + 1
     x := x + step
+  if let some err := s.bound then
+    if largest == 0 then return s!"identical predictions in {count} points"
+    let gap := largest - 2*err.n
+    if gap <= 0 then return s!"no disjoint readings in {count} points; need error < {largest/2} {err.u}"
+    return s!"best of {count}: {best}; gap {gap} {err.u}"
   return s!"no counterexample in {count} sampled points (not a proof)"
 
 def run (text : String) : Except String (List String) := do
@@ -167,7 +182,9 @@ def run (text : String) : Except String (List String) := do
       if u != w || cap.n < 0 then throw "invalid audit tolerance"
       audits := (mode,goal,← quantity x u,cap.n,keys) :: audits
     | ["counterexample",a,"vs",b,"varying",k,"from",lo,"to",hi,"step",d,u] =>
-      sweeps := ⟨a,b,k,← quantity lo u,← quantity hi u,← quantity d u⟩ :: sweeps
+      sweeps := ⟨a,b,k,← quantity lo u,← quantity hi u,← quantity d u,none⟩ :: sweeps
+    | ["design",a,"vs",b,"varying",k,"from",lo,"to",hi,"step",d,u,"error",e,w] =>
+      sweeps := ⟨a,b,k,← quantity lo u,← quantity hi u,← quantity d u,some (← quantity e w)⟩ :: sweeps
     | ["compare",label,":=",a,"±",r,"vs",b,"±",s] =>
       comparisons := (label,[a,r,b,s]) :: comparisons
     | ["balance",label,":=",a,"+",i,"-",o,"=",b,"within",cap] =>
@@ -254,7 +271,7 @@ def run (text : String) : Except String (List String) := do
   for (mode,goal,q,cap,keys) in audits.reverse do
     for line in ← auditReport mode xs goal q cap keys do
       report := line :: report
-  for s in sweeps.reverse do report := (← witness g s) :: report
+  for s in sweeps.reverse do report := (← sweepReport g s) :: report
   return report.reverse
 
 def review (paper draft : String) : Except String (List String) := do
@@ -267,7 +284,7 @@ def review (paper draft : String) : Except String (List String) := do
     let cited := fun (n u : String) => (words.zip (words.drop 1)).any fun (v,w) =>
       v == n && (w == u || w == u ++ ".")
     match tokens decl with
-    | "counterexample" :: _ => throw "run hypothetical sweeps outside source review"
+    | "design" :: _ | "counterexample" :: _ => throw "run hypothetical sweeps outside source review"
     | ["input",_,_,n,u] => unless cited n u do throw s!"uncited quantity: {n} {u}"
     | mode :: _ :: ":=" :: n :: u :: "±" :: d :: w :: "using" :: _ =>
       unless mode == "audit" || mode == "diagnose" do throw "unknown audit mode"

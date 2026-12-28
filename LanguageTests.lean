@@ -75,3 +75,9 @@ def sweep := "science Fall where\ninput mu := 36 m³/s²\ninput radius := 1 m\ni
 #guard (run (sweep.replace "to 3" "to 1001")).toOption.isNone
 #guard (run (sweep.replace "from 1" "from 0")).toOption.isNone
 #guard (run (sweep.replace "proposed vs" "radius vs")).toOption.isNone
+def designCase := ((sweep.replace "counterexample" "design").replace "step 1 m" "step 0.5 m") ++ " error 1 m/s²"
+#guard (run designCase).toOption.map List.getLast? == some (some "best of 5: radius = 2 m; proposed [17,19] vs reference [8,10] m/s²; gap 7 m/s²")
+#guard (run (designCase.replace "error 1" "error 4.5")).toOption.map List.getLast? == some (some "no disjoint readings in 5 points; need error < 9/2 m/s²")
+#guard (run (designCase.replace "error 1" "error -1")).toOption.isNone
+#guard (run (designCase.replace "error 1 m/s²" "error 1 m")).toOption.isNone
+#guard (run (designCase.replace "proposed vs" "reference vs")).toOption.map List.getLast? == some (some "identical predictions in 5 points")
