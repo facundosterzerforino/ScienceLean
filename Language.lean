@@ -167,6 +167,39 @@ private def discover (spec : List String) (rows : List (List String)) : Except S
   let status := if hits == 0 then "conflict" else "compatible"
   return report.reverse ++ [s!"holdout: {status} ({hits} of {survivors.length}); no refit"]
 
+private def memoryStudy (text : String) : Except String (String × Symbolic.Study) := do
+  let lines := ((text.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
+  let ["science",scope,"where"] :: ("symbolic" :: args) :: data := lines
+    | throw "expected a symbolic science model"
+  return (scope,← Symbolic.parse args data)
+
+private def certify (scope : String) (s : Symbolic.Study) : Except String (String × Symbolic.Term) := do
+  let [t] := s.solve | throw "memory requires exactly one minimum-cost candidate"
+  let some h := s.holdout | throw "memory requires a holdout"
+  unless Symbolic.matchesRow t s.err h do throw "memory holdout conflict or undefined"
+  return (s!"memory-v1 {scope} {s.target} {s.unit} := {t.text}",t)
+
+/-- The source is the evidence. Never execute or parse the printed formula. -/
+def remember (text : String) : Except String String := do
+  let (scope,s) ← memoryStudy text
+  let (header,_) ← certify scope s
+  return header ++ "\n" ++ text.trim
+
+def reuse (archive model : String) : Except String (List String) := do
+  let label :: evidence := archive.splitOn "\n" | throw "empty memory"
+  let (scope,source) ← memoryStudy (String.intercalate "\n" evidence)
+  let (header,t) ← certify scope source
+  if label.trim != header then throw "memory does not match replay"
+  let rows := ((model.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
+  let ["science",_,"where"] :: ("symbolic" :: args) :: ["assume",required] :: data := rows
+    | throw "expected symbolic model with explicit scope assumption"
+  if required != scope then throw "memory scope mismatch"
+  let study ← Symbolic.parse args data
+  let winners ← study.withMemory source t
+  let info := s!"assumed {scope}: @{source.target} = {t.text} {source.unit}; " ++
+    s!"{source.train.length} fit, 1 holdout; error {source.err.n} {source.unit}"
+  return info :: study.report winners
+
 def run (text : String) : Except String (List String) := do
   let header :: rows := (text.splitOn "\n").map tokens | throw "empty"
   let ["science",_,"where"] := header | throw "expected science NAME where"

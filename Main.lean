@@ -3,11 +3,13 @@ open ScienceLean.Language
 
 def main (args : List String) : IO Unit := do
   if args == ["--version"] then return ← IO.println "ScienceLean 1.0.0"
-  if args == ["--help"] then return ← IO.println "Usage: sh science.sh MODEL.sci | review SOURCE DRAFT"
+  if args == ["--help"] then return ← IO.println "Usage: sh science.sh MODEL.sci | review SOURCE DRAFT | remember SOURCE | reuse MEMORY MODEL"
   let result ← match args with
     | [file] => pure (run (← IO.FS.readFile file))
+    | ["remember",file] => pure ((remember (← IO.FS.readFile file)).map (fun s => [s]))
+    | ["reuse",mem,file] => pure (reuse (← IO.FS.readFile mem) (← IO.FS.readFile file))
     | ["review",source,draft] => pure (review (← IO.FS.readFile source) (← IO.FS.readFile draft))
-    | _ => throw (IO.userError "expected MODEL or review SOURCE DRAFT")
+    | _ => throw (IO.userError "invalid arguments; see --help")
   match result with
   | .ok lines => lines.forM IO.println
   | .error e => throw (IO.userError e)

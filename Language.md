@@ -221,3 +221,16 @@ Use 1–4 `var` declarations before the data. Each row follows that order; value
 `ops` bounds the expression tree at 0, 1 or 2 binary operations (`+ - * /`); variables can repeat. Incompatible units or division by zero reject a term on training data. A dimensionless multiplier is optional in addition to that budget. Intersect the feasible coefficient intervals from all rows, choosing 1 if possible, otherwise the midpoint. Score one point per binary operation and one for a non-unit multiplier. Return every minimum-cost fit. Commutative swaps are suppressed, not all algebraic equivalents.
 
 The optional holdout evaluates each frozen expression, never breaks ties and may be undefined. This is a bounded search, not evidence of a unique law. `Symbolic.selectedFits` proves selected terms pass the implemented fit check on every training row; it does not certify the parser, physical interpretation, completeness, or future predictions.
+
+## Scientific memory (experimental)
+
+```sh
+sh science.sh remember symbolic.sci > triangle.mem
+sh science.sh reuse triangle.mem prism.sci
+```
+
+`remember` writes a plain text archive to stdout. Use a fresh output path: shell redirection overwrites existing files. It includes the full source data, not just the formula. Only a unique minimum-cost symbolic candidate with a compatible, separate holdout qualifies. A holdout never breaks ties.
+
+`reuse` replays the source and compares its result to the stored header. It never executes the printed expression. This checks consistency, not authenticity. The consumer must put `assume Triangle` immediately after its symbolic header, referring to the source science name, and supply each raw variable by matching name and unit. The name labels a user assumption; it does not verify the physical setting.
+
+A frozen term `@area` becomes one extra zero-cost input. Normal fitting still runs, so the result need not use it. Here one additional operation suffices to obtain `volume = (@area * length)` and predict 60 m³ on a new point. This counts only new work; the source fit is not independent confirmation of the new formula. Source uncertainty is reported, not propagated. Only one stored relation per run is supported, not nested archives.

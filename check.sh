@@ -27,6 +27,14 @@ lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
 lean DiscoveryTests.lean
 lean SymbolicTests.lean
+lean MemoryTests.lean
+lean --run Main.lean -- remember symbolic.sci > "$work/triangle.mem"
+test "$(lean --run Main.lean -- reuse "$work/triangle.mem" prism.sci)" = "assumed Triangle: @area = 1/2 * (base * height) m²; 3 fit, 1 holdout; error 0 m²
+minimum cost 1; 1 candidate(s)
+volume = (@area * length)
+holdout: predicted 60 m³; compatible"
+if lean --run Main.lean -- reuse symbolic.sci prism.sci > "$work/invalid" 2>&1; then exit 1; fi
+grep -q 'expected a symbolic science model' "$work/invalid"
 test "$(lean --run Main.lean -- symbolic.sci)" = "minimum cost 2; 1 candidate(s)
 area = 1/2 * (base * height)
 holdout: predicted 21/2 m²; compatible"

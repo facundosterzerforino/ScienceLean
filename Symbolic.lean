@@ -27,8 +27,9 @@ private def pairs (left right : List Term) : List Term := Id.run do
         acc := t :: acc
   return acc.reverse
 
-private def enumerate (names : List String) (ops : Nat) : List Term := Id.run do
-  let leaves : List Term := names.enum.map fun (i,k) => ⟨k,0,fun xs => xs.get? i⟩
+private def enumerate (names : List String) (ops : Nat) (extra : List Term) : List Term := Id.run do
+  let raw : List Term := names.enum.map fun (i,k) => ⟨k,0,fun xs => xs.get? i⟩
+  let leaves := raw ++ extra
   if ops == 0 then return leaves
   let binary := pairs leaves leaves
   if ops == 1 then return leaves ++ binary
@@ -82,7 +83,16 @@ private def point (vars : List (String × String)) (args : List String) (unit : 
   let xs ← (rev.reverse.zip vars).mapM fun (x,_,u) => quantity x u
   return ⟨xs,(← quantity y unit).n⟩
 
-def run (args : List String) (data : List (List String)) : Except String (List String) := do
+structure Study where
+  target : String
+  unit : String
+  err : Q
+  ops : Nat
+  vars : List (String × String)
+  train : List Row
+  holdout : Option Row
+
+def parse (args : List String) (data : List (List String)) : Except String Study := do
   let [target,unit,"error",e,u,"ops",n] := args | throw "invalid symbolic header"
   let some ops := n.toNat? | throw "invalid operation count"
   let err ← quantity e u
@@ -110,7 +120,28 @@ def run (args : List String) (data : List (List String)) : Except String (List S
   if train.length < 2 then throw "expected at least two fit rows"
   if let some h := holdout then
     if train.any (fun r => r.inputs.map Q.n == h.inputs.map Q.n) then throw "holdout overlaps training"
-  let winners := select (enumerate (vars.map Prod.fst) ops) err train
+  return ⟨target,unit,err,ops,vars,train,holdout⟩
+
+def Study.solve (s : Study) : List Term :=
+  select (enumerate (s.vars.map Prod.fst) s.ops []) s.err s.train
+
+/-- Bind a frozen term by input name and unit, not by column position. -/
+def Study.withMemory (s source : Study) (t : Term) : Except String (List Term) := do
+  if s.target == source.target || (s.vars.lookup source.target).isSome then
+    throw "memory output collision"
+  let indices ← source.vars.mapM fun (key,u) => do
+    let some (i,_) := s.vars.enum.find? (fun (_,name,_) => name == key)
+      | throw s!"missing memory input: {key}"
+    if s.vars.lookup key != some u then throw s!"wrong memory unit: {key}"
+    pure i
+  let applyTerm := fun (xs : List Q) => do
+    let inputs ← indices.mapM (fun i => xs.get? i)
+    t.value inputs
+  let leaf : Term := ⟨"@" ++ source.target,0,applyTerm⟩
+  return select (enumerate (s.vars.map Prod.fst) s.ops [leaf]) s.err s.train
+
+def Study.report (s : Study) (winners : List Term) : List String := Id.run do
+  let ⟨target,unit,err,_,_,_,holdout⟩ := s
   let first :: _ := winners | return ["no compatible expression"]
   let mut report := [s!"minimum cost {first.cost}; {winners.length} candidate(s)"]
   for t in winners do
@@ -121,5 +152,9 @@ def run (args : List String) (data : List (List String)) : Except String (List S
         report := s!"holdout: predicted {q.n} {unit}; {verdict}" :: report
       else report := "holdout: undefined" :: report
   return report.reverse
+
+def run (args : List String) (data : List (List String)) : Except String (List String) := do
+  let s ← parse args data
+  return s.report s.solve
 
 end ScienceLean.Language.Symbolic

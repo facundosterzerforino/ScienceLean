@@ -66,6 +66,8 @@ No model calls, telemetry or account needed. The examples use synthetic data.
 
 **Find a multivariable formula:** `sh science.sh symbolic.sci` fits a triangle area formula and checks a reserved point. [Search and scoring](Language.md#symbolic-regression-experimental).
 
+**Reuse a learned formula:** [Save the area model and search for prism volume](Language.md#scientific-memory-experimental).
+
 **Try cross-model reasoning:** `sh science.sh theories.sci` checks an electric motor against mechanical work and energy conservation. See [the ten laws](Language.md#laws-and-shared-predictions-experimental).
 
 **Explore:** [ScienceLib · historical challenges](ScienceLib.md) · [Benchmark](benchmark/README.md) · [Language guide](Language.md) · [Graph examples](NetworkTests.lean) · [Original design](Design.md) · [Related work](PriorArt.md)
