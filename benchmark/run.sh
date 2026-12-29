@@ -9,6 +9,8 @@ lean -o "$work/Bounds.olean" Bounds.lean
 lean -o "$work/Conservation.olean" Conservation.lean
 lean -o "$work/Laws.olean" Laws.lean
 lean -o "$work/Discovery.olean" Discovery.lean
+lean -o "$work/Quantities.olean" Quantities.lean
+lean -o "$work/Symbolic.olean" Symbolic.lean
 lean -o "$work/Language.olean" Language.lean
 for path in benchmark/cases/*.sci; do
   id=${path##*/}

@@ -1,0 +1,125 @@
+import Quantities
+
+namespace ScienceLean.Language.Symbolic
+open Lean (Rat)
+
+structure Row where
+  inputs : List Q
+  y : Rat
+
+structure Term where
+  text : String
+  cost : Nat
+  value : List Q → Option Q
+
+private def pairs (left right : List Term) : List Term := Id.run do
+  let mut acc := []
+  for a in left do
+    for b in right do
+      for op in ["+","-","*","/"] do
+        if (op == "+" || op == "*") && (a.cost > b.cost ||
+            (a.cost == b.cost && a.text > b.text)) then continue
+        let compute := fun (xs : List Q) => do
+          let x ← a.value xs
+          let y ← b.value xs
+          (combineQ op x y).toOption
+        let t : Term := ⟨s!"({a.text} {op} {b.text})", a.cost + b.cost + 1, compute⟩
+        acc := t :: acc
+  return acc.reverse
+
+private def enumerate (names : List String) (ops : Nat) : List Term := Id.run do
+  let leaves : List Term := names.enum.map fun (i,k) => ⟨k,0,fun xs => xs.get? i⟩
+  if ops == 0 then return leaves
+  let binary := pairs leaves leaves
+  if ops == 1 then return leaves ++ binary
+  return leaves ++ binary ++ pairs leaves binary ++ pairs binary leaves
+
+def matchesRow (t : Term) (err : Q) (row : Row) : Bool :=
+  (t.value row.inputs).any fun q => q.dim == err.dim &&
+    row.y - err.n <= q.n && q.n <= row.y + err.n
+
+-- Fit one dimensionless multiplier. Each row restricts k to a closed
+-- interval. A zero feature cannot identify k, but can rule out a fit.
+private def calibrate (err : Q) (rows : List Row) (t : Term) : Option Term := do
+  let mut band : Option (Rat × Rat) := none
+  for row in rows do
+    let q ← t.value row.inputs
+    guard (q.dim == err.dim)
+    let lo := row.y - err.n
+    let hi := row.y + err.n
+    if q.n == 0 then
+      guard (lo <= 0 && 0 <= hi)
+      continue
+    let a := (if q.n < 0 then hi else lo) / q.n
+    let b := (if q.n < 0 then lo else hi) / q.n
+    let (l,h) := band.getD (a,b)
+    guard (l <= b && a <= h)
+    band := some (if l > a then l else a, if h < b then h else b)
+  let some (l,h) := band | return t
+  if l <= 1 && 1 <= h then return t
+  let k := (l+h)/2
+  let scaled := fun (xs : List Q) => (t.value xs).map fun q => { q with n := k*q.n }
+  return ⟨s!"{k} * {t.text}",t.cost+1,scaled⟩
+
+def select (ts : List Term) (err : Q) (rows : List Row) : List Term :=
+  let fits := (ts.filterMap (calibrate err rows)).filter fun t => rows.all (matchesRow t err)
+  let best := fits.foldl (fun n t => min n t.cost) 4
+  fits.filter (fun t => t.cost == best)
+
+/-- Every selected expression passes the executable check on each fit row.
+This says nothing about unseen data or the truth of a physical theory. -/
+theorem selectedFits {ts : List Term} {err : Q} {rows : List Row} {t : Term}
+    (h : t ∈ select ts err rows) {row : Row} (hr : row ∈ rows) :
+    matchesRow t err row = true := by
+  unfold select at h
+  have fits := (List.mem_filter.mp (List.mem_filter.mp h).1).2
+  exact List.all_eq_true.mp fits row hr
+
+private def point (vars : List (String × String)) (args : List String) (unit : String) :
+    Except String Row := do
+  let y :: "->" :: rev := args.reverse | throw "expected inputs -> output"
+  if rev.length != vars.length then throw "wrong symbolic arity"
+  let xs ← (rev.reverse.zip vars).mapM fun (x,_,u) => quantity x u
+  return ⟨xs,(← quantity y unit).n⟩
+
+def run (args : List String) (data : List (List String)) : Except String (List String) := do
+  let [target,unit,"error",e,u,"ops",n] := args | throw "invalid symbolic header"
+  let some ops := n.toNat? | throw "invalid operation count"
+  let err ← quantity e u
+  if ops > 2 || err.n < 0 || unit != u then throw "invalid symbolic settings"
+  let mut vars : List (String × String) := []
+  let mut train : List Row := []
+  let mut holdout : Option Row := none
+  for row in data do
+    match row with
+    | ["var",k,w] =>
+      if holdout.isSome || !train.isEmpty || vars.length >= 4 then throw "expected up to four variables before data"
+      if k == target || (vars.lookup k).isSome then throw "target or duplicate variable"
+      unless k.toList.all (fun c => c.isAlphanum || c == '_') do throw "invalid variable"
+      let _ ← quantity "1" w
+      vars := vars ++ [(k,w)]
+    | "holdout" :: fields =>
+      if holdout.isSome || vars.isEmpty then throw "expected one holdout after variables"
+      holdout := some (← point vars fields unit)
+    | "fit" :: fields =>
+      if vars.isEmpty || train.length >= 32 then throw "expected variables and up to 32 rows"
+      let pt ← point vars fields unit
+      if train.any (fun r => r.inputs.map Q.n == pt.inputs.map Q.n) then throw "duplicate training inputs"
+      train := pt :: train
+    | _ => throw "unknown symbolic role"
+  if train.length < 2 then throw "expected at least two fit rows"
+  if let some h := holdout then
+    if train.any (fun r => r.inputs.map Q.n == h.inputs.map Q.n) then throw "holdout overlaps training"
+  let winners := select (enumerate (vars.map Prod.fst) ops) err train
+  let first :: _ := winners | return ["no compatible expression"]
+  let mut report := [s!"minimum cost {first.cost}; {winners.length} candidate(s)"]
+  for t in winners do
+    report := s!"{target} = {t.text}" :: report
+    if let some h := holdout then
+      if let some q := t.value h.inputs then
+        let verdict := if matchesRow t err h then "compatible" else "conflict"
+        report := s!"holdout: predicted {q.n} {unit}; {verdict}" :: report
+      else report := "holdout: undefined" :: report
+  return report.reverse
+
+end ScienceLean.Language.Symbolic

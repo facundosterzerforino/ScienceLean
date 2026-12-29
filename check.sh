@@ -21,9 +21,15 @@ lean -o $work/Network.olean Network.lean
 lean NetworkTests.lean
 lean Demo.lean
 lean -o $work/Discovery.olean Discovery.lean
+lean -o $work/Quantities.olean Quantities.lean
+lean -o $work/Symbolic.olean Symbolic.lean
 lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
 lean DiscoveryTests.lean
+lean SymbolicTests.lean
+test "$(lean --run Main.lean -- symbolic.sci)" = "minimum cost 2; 1 candidate(s)
+area = 1/2 * (base * height)
+holdout: predicted 21/2 m²; compatible"
 test "$(lean --run Main.lean -- hypotheses.sci)" = "fit: 6 of 6 powers
 probe time = 1/4 s: separated pairs = 13; read 5/16 m; 2 remain
 probe time = 3/2 s: separated pairs = 1; read 45/4 m; 1 remain

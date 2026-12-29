@@ -194,3 +194,30 @@ Each round scores the remaining `pool` settings by the number of pairs with disj
 Here the first probe at 0.25 s leaves powers 2 and 3. At 1.5 s the reading leaves only power 2 with k in [43/9,47/9] m/s². The optional single `holdout` is checked for overlap after selection without changing the reported candidates. Try 99 m instead of 45 m: the same search now ends in conflict.
 
 This is deterministic replay of supplied data, not an instrument driver. Only the planner is blind to unselected readings; all rows are parsed. The holdout check does not establish data independence, causation or a unique law. The score is a one-step heuristic; overlapping bands can still provide information. These operations are executable Lean code, not a proof of the discovery algorithm.
+
+## Symbolic regression (experimental)
+
+`sh science.sh symbolic.sci` searches over arithmetic expressions, not a named law library:
+
+```text
+science Triangle where
+symbolic area m² error 0 m² ops 2
+var base m
+var height m
+fit 3 4 -> 6
+fit 5 6 -> 15
+fit 0 8 -> 0
+holdout 7 3 -> 10.5
+```
+
+```text
+minimum cost 2; 1 candidate(s)
+area = 1/2 * (base * height)
+holdout: predicted 21/2 m²; compatible
+```
+
+Use 1–4 `var` declarations before the data. Each row follows that order; values inherit units from the declarations. Use 2–32 fit rows and at most one optional holdout. All input tuples must be distinct. The output error is a nonnegative absolute bound. Run outside draft review.
+
+`ops` bounds the expression tree at 0, 1 or 2 binary operations (`+ - * /`); variables can repeat. Incompatible units or division by zero reject a term on training data. A dimensionless multiplier is optional in addition to that budget. Intersect the feasible coefficient intervals from all rows, choosing 1 if possible, otherwise the midpoint. Score one point per binary operation and one for a non-unit multiplier. Return every minimum-cost fit. Commutative swaps are suppressed, not all algebraic equivalents.
+
+The optional holdout evaluates each frozen expression, never breaks ties and may be undefined. This is a bounded search, not evidence of a unique law. `Symbolic.selectedFits` proves selected terms pass the implemented fit check on every training row; it does not certify the parser, physical interpretation, completeness, or future predictions.
