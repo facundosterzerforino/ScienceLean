@@ -4,7 +4,7 @@ Baseline: 87da124 on main. Existing `sh verify.sh` plus `python -E -B benchmark/
 
 ## 2. Scientific robustness
 
-- [ ] Multivariable experiment design: rank unseen settings for tied frozen symbolic terms using hard error bands. Distinguish ambiguity, undefined values, and genuine separation. Do not inspect outcomes or holdouts when planning.
+- [x] Multivariable experiment design: rank unseen settings for tied frozen symbolic terms using hard error bands. Distinguish ambiguity, undefined values, and genuine separation. Do not inspect outcomes or holdouts when planning.
 - [ ] Propagate input and parent uncertainty through the network, including signed products, division crossing zero and shared dependencies; distinguish conservative enclosures from confidence intervals.
 - [ ] Add reproducible statistical comparison and overfit diagnostics with separate training, selection and untouched test data. Require equal observation sets and document assumptions.
 - [ ] Extend symbolic search beyond two operators with explicit cost/evaluation limits and canonicalization; bound duplicate growth and disclose truncation.
@@ -36,4 +36,6 @@ Baseline: 87da124 on main. Existing `sh verify.sh` plus `python -E -B benchmark/
 
 ## Handoff
 
-Next: implement the first item in phase 2. Start from Symbolic.Study.solve and Symbolic.Term.value. Prefer small tested commits. Only change this worktree, not main.
+Multivariable planning: 13 guards in PlanTests.lean plus an exact CLI fixture. `sh verify.sh` passed (9/9 development cases); `python -E -B benchmark/differential.py --seconds 0 --seed 104729` passed 100 arithmetic cases. The latter is not a blind planner benchmark. Normalized trailing CR in the TSV scorer and tested CRLF input.
+
+Next: network uncertainty propagation. Start with signed products and zero-crossing divisors, then test repeated dependencies. Work directly in this branch, not main.

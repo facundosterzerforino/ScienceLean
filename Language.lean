@@ -167,6 +167,75 @@ private def discover (spec : List String) (rows : List (List String)) : Except S
   let status := if hits == 0 then "conflict" else "compatible"
   return report.reverse ++ [s!"holdout: {status} ({hits} of {survivors.length}); no refit"]
 
+private structure Trial where
+  xs : List Q
+  predictions : List Lean.Rat
+  pairs : Nat
+  gap : Lean.Rat
+
+private def lexEarlier : List Q → List Q → Bool
+  | x::xs,y::ys => if x.n == y.n then lexEarlier xs ys else x.n < y.n
+  | _,_ => false
+
+-- The scorer receives settings only. A missing prediction invalidates the
+-- whole trial; dropping a model would change the denominator of the score.
+private def scoreTrial (terms : List Symbolic.Term) (e : Lean.Rat) (xs : List Q) : Option Trial := do
+  let mut prior : List Lean.Rat := []
+  let mut count := 0
+  let mut gap : Lean.Rat := 0
+  for t in terms do
+    let y := (← t.value xs).n
+    for z in prior do
+      let g := (if y > z then y-z else z-y) - 2*e
+      if g > 0 then
+        if count == 0 || g < gap then gap := g
+        count := count + 1
+    prior := y :: prior
+  return ⟨xs,prior.reverse,count,gap⟩
+
+private def Trial.better (a b : Trial) : Bool :=
+  if a.pairs != b.pairs then a.pairs > b.pairs
+  else if a.gap != b.gap then a.gap > b.gap
+  else lexEarlier a.xs b.xs
+
+def planExperiments (text : String) : Except String (List String) := do
+  let rows := ((text.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
+  let ["science",_,"where"] :: ("symbolic" :: args) :: body := rows | throw "expected symbolic study"
+  if body.any (fun r => r.head? == some "holdout") then throw "keep holdout outside planning"
+  let (trials,data) := body.partition (fun r => r.head? == some "try")
+  if trials.isEmpty || trials.length > 64 then throw "expected 1 to 64 settings"
+  let s ← Symbolic.parse args data
+  let mut seen := s.train.map (fun r => r.inputs.map Q.n)
+  let settings ← trials.mapM fun row => do
+    let fields := row.drop 1
+    if fields.length != s.vars.length then throw "expected inputs only"
+    (fields.zip s.vars).mapM fun (v,_,u) => quantity v u
+  for xs in settings do
+    if seen.contains (xs.map Q.n) then throw "duplicate or fitted setting"
+    seen := (xs.map Q.n) :: seen
+  let terms := s.solve
+  let n := terms.length
+  if n == 0 then return ["no compatible expression"]
+  if n == 1 then return ["only one minimum-cost candidate"]
+  if n > 64 then throw "more than 64 tied expressions"
+  let mut best : Option Trial := none
+  let mut invalid := 0
+  for xs in settings do
+    if let some trial := scoreTrial terms s.err.n xs then
+      match best with
+      | none => best := some trial
+      | some b => if trial.better b then best := some trial
+    else invalid := invalid + 1
+  let some win := best | return ["undefined: no common setting"]
+  let notes := if invalid == 0 then [] else [s!"skipped undefined settings: {invalid}"]
+  if win.pairs == 0 then return ["ambiguous: no disjoint reading bands"] ++ notes
+  let names := (s.vars.zip win.xs).map fun ((k,u),x) => s!"{k} = {x.n} {u}"
+  let label := String.intercalate ", " names
+  let e := s.err.n
+  let bands := (terms.zip win.predictions).map fun (t,y) => s!"{t.text}: [{y-e},{y+e}] {s.unit}"
+  let summary := s!"best: {label}; separated {win.pairs}/{n*(n-1)/2} pairs; minimum positive gap {win.gap} {s.unit}"
+  return [summary] ++ bands ++ notes
+
 private def memoryStudy (text : String) : Except String (String × Symbolic.Study) := do
   let lines := ((text.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
   let ["science",scope,"where"] :: ("symbolic" :: args) :: data := lines

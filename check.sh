@@ -27,6 +27,10 @@ lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
 lean DiscoveryTests.lean
 lean SymbolicTests.lean
+lean PlanTests.lean
+test "$(lean --run Main.lean -- plan planning.sci)" = "best: left = 4 m, right = 7 m; separated 1/1 pairs; minimum positive gap 2 m
+left: [7/2,9/2] m
+right: [13/2,15/2] m"
 lean MemoryTests.lean
 lean KnowledgeTests.lean
 lean CertificateTests.lean

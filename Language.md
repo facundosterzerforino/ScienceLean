@@ -266,3 +266,9 @@ Only standalone symbolic studies with one minimum-cost candidate and a passing h
 For homogeneous expressions, `scale_num` and `scale_den` prove separate identities in an uncancelled integer fraction representation. For each input `_x / _d`, multiply `_x` by an arbitrary integer `k` while keeping `_d` fixed. In the triangle example the numerator gains a factor of `k²` and the denominator is unchanged. For speed both gain `k`, so the ratio stays the same wherever both versions are defined. These integer identities are not a formal equivalence proof between the fraction translation and `Lean.Rat`. Mixed-degree sums such as `start + speed * time` get no uniform scaling claim.
 
 `sh verify.sh` checks four generated certificates with the project import path cleared, rejects a changed holdout and an incorrect scale exponent, and runs the public development benchmark. It does not validate real-world observations or demonstrate blind discovery.
+
+## Multivariable experiment design (experimental)
+
+`sh science.sh plan planning.sci` freezes the minimum-cost symbolic fits and compares their predicted readings at new exact input tuples. Add 1–64 `try` rows in declared `var` order, with no output columns. Keep holdouts in a separate file: planning refuses them, repeated settings and training tuples. At most 64 tied expressions are allowed.
+
+A setting must be defined for every tied expression. Rank by the number of disjoint pairs of closed reading bands, then by the smallest positive gap among those pairs, then by lexicographically smaller input values. A touching pair is not separated. A positive gap for some pairs does not guarantee discrimination of all candidates. Scores refer only to the supplied settings, frozen coefficients and stated hard output error; there is no propagated input uncertainty or probability model.

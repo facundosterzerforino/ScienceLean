@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 awk '
+{sub(/\r$/, "")}
 NF!=2 || $2 !~ /^(pass|flag|abstain-within|abstain-outside)$/ {bad=1; next}
 FILENAME==ARGV[1] {if ($1 in gold) bad=1; gold[$1]=$2; next}
 {if (!($1 in gold) || seen[$1]++) bad=1; got[$1]=$2}
