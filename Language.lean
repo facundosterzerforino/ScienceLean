@@ -185,11 +185,15 @@ def remember (text : String) : Except String String := do
   let (header,_) ← certify scope s
   return header ++ "\n" ++ text.trim
 
-def reuse (archive model : String) : Except String (List String) := do
+private def replay (archive : String) : Except String (String × Symbolic.Study × Symbolic.Term) := do
   let label :: evidence := archive.splitOn "\n" | throw "empty memory"
   let (scope,source) ← memoryStudy (String.intercalate "\n" evidence)
   let (header,t) ← certify scope source
   if label.trim != header then throw "memory does not match replay"
+  return (scope,source,t)
+
+def reuse (archive model : String) : Except String (List String) := do
+  let (scope,source,t) ← replay archive
   let rows := ((model.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
   let ["science",_,"where"] :: ("symbolic" :: args) :: ["assume",required] :: data := rows
     | throw "expected symbolic model with explicit scope assumption"
@@ -199,6 +203,74 @@ def reuse (archive model : String) : Except String (List String) := do
   let info := s!"assumed {scope}: @{source.target} = {t.text} {source.unit}; " ++
     s!"{source.train.length} fit, 1 holdout; error {source.err.n} {source.unit}"
   return info :: study.report winners
+
+private structure Finding where
+  scope : String
+  study : Symbolic.Study
+  term : Symbolic.Term
+
+private def findingNode (text : String) : Except String (Formula Finding) := do
+  let rows := ((text.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
+  if let ("memory-v1" :: _) :: _ := rows then
+    let (name,s,t) ← replay text
+    return ⟨name,[],fun _ => .ok ⟨name,s,t⟩⟩
+  let ["science",scope,"where"] :: ("symbolic" :: args) :: body := rows
+    | throw "expected symbolic study"
+  let (deps,data) := match body with
+    | ("assume" :: names) :: rest => (names,rest)
+    | _ => ([],body)
+  if deps.length > 3 || deps.eraseDups.length != deps.length then throw "invalid dependencies"
+  let s ← Symbolic.parse args data
+  let compute := fun (prior : List Finding) => do
+    let candidates ← s.withSources (prior.map fun f => (f.scope,f.study,f.term))
+    let [t] := candidates | throw s!"{scope}: expected one candidate"
+    let some h := s.holdout | throw s!"{scope}: missing holdout"
+    unless Symbolic.matchesRow t s.err h do throw s!"{scope}: failed holdout"
+    return (⟨scope,s,t⟩ : Finding)
+  return ⟨scope,deps,compute⟩
+
+/-- Assess new evidence only after all candidates and their edges are frozen. -/
+def knowledge (sources : List String) : Except String (List String) := do
+  let mut studies := []
+  let mut checks := []
+  for text in sources do
+    let rows := ((text.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
+    if let ("challenge" :: _) :: _ := rows then
+      checks := checks ++ rows
+    else studies := text :: studies
+  if studies.isEmpty || studies.length > 8 || checks.length > 32 then
+    throw "expected 1 to 8 studies and up to 32 challenges"
+  let g ← build [] (← studies.reverse.mapM findingNode)
+  let mut conflicts : List String := []
+  let mut undefined : List String := []
+  let mut readings := []
+  for check in checks do
+    let "challenge" :: name :: fields := check | throw "invalid challenge"
+    let some f := lookup g name | throw s!"unknown challenge: {name}"
+    let u := f.study.unit
+    let r ← Symbolic.point f.study.vars fields u
+    if let some q := f.term.value r.inputs then
+      let ok := Symbolic.matchesRow f.term f.study.err r
+      if !ok then conflicts := name :: conflicts
+      let verdict := if ok then "compatible" else "conflict"
+      readings := s!"{name}: predicted {q.n} {u}; observed {r.y} {u}; {verdict}" :: readings
+    else
+      undefined := name :: undefined
+      readings := s!"{name}: undefined at challenge" :: readings
+  let mut report := []
+  let mut flagged : List String := []
+  for name in g.steps do
+    let some f := lookup g name | throw "missing finding"
+    let used := if f.term.uses.isEmpty then "-" else String.intercalate ", " f.term.uses
+    let label := s!"{name}: {f.study.target} = {f.term.text} {f.study.unit}; uses [{used}]"
+    let affected := f.term.uses.filter flagged.contains
+    let status := if conflicts.contains name then "conflict"
+      else if undefined.contains name then "undefined"
+      else if !affected.isEmpty then "review: " ++ String.intercalate ", " affected
+      else "supported"
+    if status != "supported" then flagged := name :: flagged
+    report := s!"{label}; {status}" :: report
+  return report.reverse ++ readings.reverse
 
 def run (text : String) : Except String (List String) := do
   let header :: rows := (text.splitOn "\n").map tokens | throw "empty"

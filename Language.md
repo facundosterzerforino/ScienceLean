@@ -234,3 +234,15 @@ sh science.sh reuse triangle.mem prism.sci
 `reuse` replays the source and compares its result to the stored header. It never executes the printed expression. This checks consistency, not authenticity. The consumer must put `assume Triangle` immediately after its symbolic header, referring to the source science name, and supply each raw variable by matching name and unit. The name labels a user assumption; it does not verify the physical setting.
 
 A frozen term `@area` becomes one extra zero-cost input. Normal fitting still runs, so the result need not use it. Here one additional operation suffices to obtain `volume = (@area * length)` and predict 60 m³ on a new point. This counts only new work; the source fit is not independent confirmation of the new formula. Source uncertainty is reported, not propagated. Only one stored relation per run is supported, not nested archives.
+
+## Knowledge networks (experimental)
+
+```sh
+sh science.sh network examples/knowledge/*.sci
+```
+
+Each file is a symbolic study, a `remember` archive replayed as a root, or a list of challenge rows. A study can include `assume Force Speed` immediately after its symbolic header. Names refer to science scopes. Supply all the source input names and units in the consumer. The search treats each frozen source as a zero-cost leaf. The supported limits are eight studies, three distinct direct assumptions per study and 32 challenge rows. Input file order does not determine dependency order; independent nodes may print in a different order. Missing parents, cycles, duplicate names, ambiguous fits and absent or failed holdouts stop the run.
+
+`challenge Force 4 3 -> 13` compares a later reading with the frozen prediction using the source variable order, units and error. In the example the model predicts 12 N. Power uses Force and Speed; Work uses Power. Force conflicts, Power and Work require review, and Speed stays supported. Omit the challenge file for the baseline. A later match does not cancel a conflict. Undefined predictions also trigger review.
+
+Only terms actually present in the selected expression propagate review, not unused assumptions. `supported` means the fit and holdout passed and no supplied evidence flagged the node or its dependencies. It does not certify the law. The network is rebuilt from files each run, without changing archives, propagating numeric uncertainty or refitting to challenges. The example assumes constant collinear force and motion.

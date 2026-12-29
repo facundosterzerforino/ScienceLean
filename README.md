@@ -68,6 +68,8 @@ No model calls, telemetry or account needed. The examples use synthetic data.
 
 **Reuse a learned formula:** [Save the area model and search for prism volume](Language.md#scientific-memory-experimental).
 
+**Trace a conflicting measurement:** `sh science.sh network examples/knowledge/*.sci` checks which [dependent formulas need review](Language.md#knowledge-networks-experimental).
+
 **Try cross-model reasoning:** `sh science.sh theories.sci` checks an electric motor against mechanical work and energy conservation. See [the ten laws](Language.md#laws-and-shared-predictions-experimental).
 
 **Explore:** [ScienceLib · historical challenges](ScienceLib.md) · [Benchmark](benchmark/README.md) · [Language guide](Language.md) · [Graph examples](NetworkTests.lean) · [Original design](Design.md) · [Related work](PriorArt.md)

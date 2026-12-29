@@ -11,6 +11,7 @@ structure Term where
   text : String
   cost : Nat
   value : List Q → Option Q
+  uses : List String := []
 
 private def pairs (left right : List Term) : List Term := Id.run do
   let mut acc := []
@@ -23,12 +24,13 @@ private def pairs (left right : List Term) : List Term := Id.run do
           let x ← a.value xs
           let y ← b.value xs
           (combineQ op x y).toOption
-        let t : Term := ⟨s!"({a.text} {op} {b.text})", a.cost + b.cost + 1, compute⟩
+        let t : Term := ⟨s!"({a.text} {op} {b.text})", a.cost + b.cost + 1, compute,
+          (a.uses ++ b.uses).eraseDups⟩
         acc := t :: acc
   return acc.reverse
 
 private def enumerate (names : List String) (ops : Nat) (extra : List Term) : List Term := Id.run do
-  let raw : List Term := names.enum.map fun (i,k) => ⟨k,0,fun xs => xs.get? i⟩
+  let raw : List Term := names.enum.map fun (i,k) => ⟨k,0,(fun xs => xs.get? i),[]⟩
   let leaves := raw ++ extra
   if ops == 0 then return leaves
   let binary := pairs leaves leaves
@@ -60,7 +62,7 @@ private def calibrate (err : Q) (rows : List Row) (t : Term) : Option Term := do
   if l <= 1 && 1 <= h then return t
   let k := (l+h)/2
   let scaled := fun (xs : List Q) => (t.value xs).map fun q => { q with n := k*q.n }
-  return ⟨s!"{k} * {t.text}",t.cost+1,scaled⟩
+  return ⟨s!"{k} * {t.text}",t.cost+1,scaled,t.uses⟩
 
 def select (ts : List Term) (err : Q) (rows : List Row) : List Term :=
   let fits := (ts.filterMap (calibrate err rows)).filter fun t => rows.all (matchesRow t err)
@@ -76,7 +78,7 @@ theorem selectedFits {ts : List Term} {err : Q} {rows : List Row} {t : Term}
   have fits := (List.mem_filter.mp (List.mem_filter.mp h).1).2
   exact List.all_eq_true.mp fits row hr
 
-private def point (vars : List (String × String)) (args : List String) (unit : String) :
+def point (vars : List (String × String)) (args : List String) (unit : String) :
     Except String Row := do
   let y :: "->" :: rev := args.reverse | throw "expected inputs -> output"
   if rev.length != vars.length then throw "wrong symbolic arity"
@@ -126,7 +128,7 @@ def Study.solve (s : Study) : List Term :=
   select (enumerate (s.vars.map Prod.fst) s.ops []) s.err s.train
 
 /-- Bind a frozen term by input name and unit, not by column position. -/
-def Study.withMemory (s source : Study) (t : Term) : Except String (List Term) := do
+private def Study.bindMemory (s source : Study) (t : Term) (scope : String) : Except String Term := do
   if s.target == source.target || (s.vars.lookup source.target).isSome then
     throw "memory output collision"
   let indices ← source.vars.mapM fun (key,u) => do
@@ -137,8 +139,17 @@ def Study.withMemory (s source : Study) (t : Term) : Except String (List Term) :
   let applyTerm := fun (xs : List Q) => do
     let inputs ← indices.mapM (fun i => xs.get? i)
     t.value inputs
-  let leaf : Term := ⟨"@" ++ source.target,0,applyTerm⟩
-  return select (enumerate (s.vars.map Prod.fst) s.ops [leaf]) s.err s.train
+  return ⟨"@" ++ source.target,0,applyTerm,[scope]⟩
+
+def Study.withSources (s : Study) (sources : List (String × Study × Term)) :
+    Except String (List Term) := do
+  let leaves ← sources.mapM fun (scope,src,t) => s.bindMemory src t scope
+  let labels := leaves.map Term.text
+  if labels.eraseDups.length != labels.length then throw "duplicate memory output"
+  return select (enumerate (s.vars.map Prod.fst) s.ops leaves) s.err s.train
+
+def Study.withMemory (s source : Study) (t : Term) : Except String (List Term) :=
+  s.withSources [(source.target,source,t)]
 
 def Study.report (s : Study) (winners : List Term) : List String := Id.run do
   let ⟨target,unit,err,_,_,_,holdout⟩ := s

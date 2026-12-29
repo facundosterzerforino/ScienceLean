@@ -3,8 +3,9 @@ open ScienceLean.Language
 
 def main (args : List String) : IO Unit := do
   if args == ["--version"] then return ← IO.println "ScienceLean 1.0.0"
-  if args == ["--help"] then return ← IO.println "Usage: sh science.sh MODEL.sci | review SOURCE DRAFT | remember SOURCE | reuse MEMORY MODEL"
+  if args == ["--help"] then return ← IO.println "Usage: sh science.sh MODEL.sci | review SOURCE DRAFT | remember SOURCE | reuse MEMORY MODEL | network FILE ..."
   let result ← match args with
+    | "network" :: files => pure (knowledge (← files.mapM (fun (path : String) => IO.FS.readFile (System.FilePath.mk path))))
     | [file] => pure (run (← IO.FS.readFile file))
     | ["remember",file] => pure ((remember (← IO.FS.readFile file)).map (fun s => [s]))
     | ["reuse",mem,file] => pure (reuse (← IO.FS.readFile mem) (← IO.FS.readFile file))
