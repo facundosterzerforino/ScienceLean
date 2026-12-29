@@ -5,8 +5,8 @@ Baseline: 87da124 on main. Existing `sh verify.sh` plus `python -E -B benchmark/
 ## 2. Scientific robustness
 
 - [x] Multivariable experiment design: rank unseen settings for tied frozen symbolic terms using hard error bands. Distinguish ambiguity, undefined values, and genuine separation. Do not inspect outcomes or holdouts when planning.
-- [ ] Propagate input and parent uncertainty through the network, including signed products, division crossing zero and shared dependencies; distinguish conservative enclosures from confidence intervals.
-- [ ] Add reproducible statistical comparison and overfit diagnostics with separate training, selection and untouched test data. Require equal observation sets and document assumptions.
+- [x] Propagate input and parent uncertainty through the network, including signed products, division crossing zero and shared dependencies; distinguish conservative enclosures from confidence intervals.
+- [x] Add reproducible statistical comparison and overfit diagnostics with separate training, selection and untouched test data. Require equal observation sets and document assumptions.
 - [ ] Extend symbolic search beyond two operators with explicit cost/evaluation limits and canonicalization; bound duplicate growth and disclose truncation.
 - [ ] Support roots, exp, log and trig with domain and dimension checks, validated error bounds, and a visible separation from exact results. No unverified approximation in formal claims.
 - [ ] Prove supported algebraic equivalences with explicit domain guards; include removable poles. Connect the fraction interpretation to executable semantics or leave that gap open.
@@ -38,4 +38,6 @@ Baseline: 87da124 on main. Existing `sh verify.sh` plus `python -E -B benchmark/
 
 Multivariable planning: 13 guards in PlanTests.lean plus an exact CLI fixture. `sh verify.sh` passed (9/9 development cases); `python -E -B benchmark/differential.py --seconds 0 --seed 104729` passed 100 arithmetic cases. The latter is not a blind planner benchmark. Normalized trailing CR in the TSV scorer and tested CRLF input.
 
-Next: network uncertainty propagation. Start with signed products and zero-crossing divisors, then test repeated dependencies. Work directly in this branch, not main.
+Network enclosures: signed corner oracle, shared square, zero-crossing divisor, remapped columns and multi-level output errors; CLI fixture [27,169] J. Three-way comparison: `score scoring.sci` selects left before scoring test rows; test outcome mutation, overlap, tied selection and singular settings checked. `sh verify.sh` passed (9/9), and the arithmetic differential check passed 100 cases starting at 104729. This is deterministic diagnostics, not external validation.
+
+Next: bounded deeper symbolic search with explicit evaluation costs, canonicalization, truncation reports and a negative test for a fit hidden beyond the cap. Keep the existing exhaustive 0–2 behavior intact.

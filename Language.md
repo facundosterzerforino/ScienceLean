@@ -49,7 +49,7 @@ Save the excerpt and draft separately. Replace `circuit.sci` in the run command 
 
 ## Roadmap boundary
 
-The original formal proofs apply to the named examples only. DSL reports are computed, not proof certificates. Full-paper ingestion, automatic model invocation, general equation discovery, uncertainty propagation and persistent provenance remain future work.
+The original formal proofs apply to the named examples only. DSL reports are computed, not proof certificates. Full-paper ingestion, automatic model invocation, general equation discovery and persistent provenance remain future work.
 
 ## Conservation checks (experimental)
 
@@ -245,7 +245,7 @@ Each file is a symbolic study, a `remember` archive replayed as a root, or a lis
 
 `challenge Force 4 3 -> 13` compares a later reading with the frozen prediction using the source variable order, units and error. In the example the model predicts 12 N. Power uses Force and Speed; Work uses Power. Force conflicts, Power and Work require review, and Speed stays supported. Omit the challenge file for the baseline. A later match does not cancel a conflict. Undefined predictions also trigger review.
 
-Only terms actually present in the selected expression propagate review, not unused assumptions. `supported` means the fit and holdout passed and no supplied evidence flagged the node or its dependencies. It does not certify the law. The network is rebuilt from files each run, without changing archives, propagating numeric uncertainty or refitting to challenges. The example assumes constant collinear force and motion.
+Only terms actually present in the selected expression propagate review, not unused assumptions. `supported` means the fit and holdout passed and no supplied evidence flagged the node or its dependencies. It does not certify the law. The network is rebuilt from files each run, without changing archives or refitting to challenges. The example assumes constant collinear force and motion.
 
 ## Standalone numeric certificates (experimental)
 
@@ -272,3 +272,20 @@ For homogeneous expressions, `scale_num` and `scale_den` prove separate identiti
 `sh science.sh plan planning.sci` freezes the minimum-cost symbolic fits and compares their predicted readings at new exact input tuples. Add 1–64 `try` rows in declared `var` order, with no output columns. Keep holdouts in a separate file: planning refuses them, repeated settings and training tuples. At most 64 tied expressions are allowed.
 
 A setting must be defined for every tied expression. Rank by the number of disjoint pairs of closed reading bands, then by the smallest positive gap among those pairs, then by lexicographically smaller input values. A touching pair is not separated. A positive gap for some pairs does not guarantee discrimination of all candidates. Scores refer only to the supplied settings, frozen coefficients and stated hard output error; there is no propagated input uncertainty or probability model.
+## Network enclosures (experimental)
+
+Run `sh science.sh network examples/knowledge/*.sci`. In addition to the conflict report, the example includes:
+
+```text
+enclose Work 10 12 2 3 2 4 2 2 with Force 1 N Speed 0.5 m/s
+```
+
+Each input gets a closed lower/upper pair in target declaration order and units (distance, acceleration, mass, time here). The optional `with` list supplies symmetric hard output errors by scope, radius and unit. Only selected ancestors and the target are eligible. Each is widened once after evaluation, not on each use. Training tolerances are not reused. In the example force spans [3,13] N and speed [4.5,6.5] m/s, yielding [27,169] J after two seconds. This is a conditional calculation on the frozen network; it neither clears nor creates a challenge.
+
+Endpoints are exact rationals. Enclosures are conservative, not confidence intervals. Repeated identical subexpressions get square, subtraction and quotient rules, but general correlations can make results wider than necessary. Any division interval touching zero rejects the query. An enclosure is not a formal proof of model validity.
+
+## Three-way scoring (experimental)
+
+`sh science.sh score scoring.sci` uses a symbolic study with `fit`, `select` and `test` rows. The last two groups each require 1–32 distinct input tuples using the fit units. Repeated inputs across groups, missing groups, and `holdout` are rejected. All minimum-cost training candidates face the same selection points with equal weight. Undefined predictions abort scoring rather than silently dropping rows. Only the unique lowest mean squared error (MSE) advances. A tie returns without evaluating test predictions.
+
+The frozen winner reports test MSE, mean absolute error (MAE), and test minus selection MSE. The fixture selects `left` with MSE 1/2 and reports test MSE 5. A positive gap warns of possible overfitting or distribution shift, not statistical significance. All rows are supplied in one file; this is not a blinded data service. Avoid tuning on reported test results.

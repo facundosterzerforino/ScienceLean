@@ -38,3 +38,30 @@ def unusedStudy := "science Raw where\nsymbolic y kg error 0 kg ops 0\nassume Fo
 def fromArchive := (remember forceData).toOption.bind fun archive =>
   (knowledge [workData,powerData,archive,speedData]).toOption
 #guard fromArchive == some expectedNet
+#guard (knowledge [forceData,"enclose Force -4 2 -3 5"]).toOption.any
+  (fun lines => lines.contains "Force: enclosure [-20,12] N")
+#guard (knowledge [speedData,"enclose Speed 2 4 -4 -2"]).toOption.any
+  (fun ls => ls.contains "Speed: enclosure [-2,-1/2] m/s")
+#guard networkError [speedData,"enclose Speed 2 4 -1 1"] == "divisor interval contains zero"
+#guard networkError [speedData,"enclose Speed 1 2 0 1"] == "divisor interval contains zero"
+-- Columns are distance, acceleration, mass, time. The engine must remap by name.
+#guard (knowledge [workData,powerData,forceData,speedData,"enclose Work 10 12 2 3 2 4 2 2"]).toOption.any
+  (fun ls => ls.contains "Work: enclosure [40,144] J")
+#guard networkError [powerData,forceData,speedData,"enclose Power 10 12 2 3 2 4 -1 1"] == "divisor interval contains zero"
+def bandQuery := "enclose Work 10 12 2 3 2 4 2 2 with Force 1 N Speed 0.5 m/s"
+#guard (knowledge (batch ++ [bandQuery])).toOption == some (expectedNet ++ ["Work: enclosure [27,169] J"])
+#guard networkError (batch ++ [bandQuery.replace "1 N" "1 J"]) == "invalid uncertainty: Force"
+def lengthModel := "science Length where\nsymbolic side m error 0 m ops 1\nvar speed m/s\nvar time s\nfit 2 3 -> 6\nfit 4 2 -> 8\nholdout 1 2 -> 2"
+def squareModel := "science Square where\nsymbolic area m² error 0 m² ops 1\nassume Length\nvar time s\nvar speed m/s\nfit 4 2 -> 64\nfit 3 2 -> 36\nholdout 1 5 -> 25"
+#guard (knowledge [squareModel,lengthModel,"enclose Square 1 1 -2 3 with Length 1 m"]).toOption.any
+  (fun ls => ls.contains "Square: enclosure [0,16] m²")
+def sumStudy := "science Sum where\nsymbolic y m error 0 m ops 1\nvar a m\nvar b m\nfit 1 2 -> 3\nfit 3 1 -> 4\nholdout 4 1 -> 5"
+#guard (knowledge [sumStudy,"enclose Sum -1 2 1 4"]).toOption.any (fun ls => ls.contains "Sum: enclosure [0,6] m")
+#guard (knowledge [sumStudy.replace "1 2 -> 3" "1 2 -> -1" |>.replace "3 1 -> 4" "3 1 -> 2" |>.replace "4 1 -> 5" "4 1 -> 3","enclose Sum -1 2 1 4"]).toOption.any (fun ls => ls.contains "Sum: enclosure [-5,1] m")
+#guard networkError (batch ++ [bandQuery ++ " Force 2 N"]) == "invalid uncertainty: Force"
+#guard networkError (batch ++ [bandQuery.replace "1 N" "-1 N"]) == "invalid uncertainty: Force"
+#guard networkError [forceData,"enclose Force 3 2 1 4"] == "reversed enclosure: mass"
+#guard networkError [forceData,"enclose Force 3 4"] == "missing endpoints"
+#guard networkError [unusedStudy,forceData,"enclose Raw 1 2 3 4 with Force 1 N"] == "invalid uncertainty: Force"
+#guard (knowledge [forceData,"enclose Force 3 3 2 2"]).toOption.any (fun ls => ls.contains "Force: enclosure [6,6] N")
+#guard (knowledge [squareModel,lengthModel,"enclose Square 1 1 -2 3"]).toOption.any (fun ls => ls.contains "Square: enclosure [0,9] m²")

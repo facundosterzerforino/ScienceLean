@@ -11,14 +11,53 @@ inductive Recipe where
   | input (index : Nat)
   | binary (op : String) (a b : Recipe)
   | scale (k : Rat) (body : Recipe)
-  | external
+  | external (scope : String)
+  deriving BEq
+
+/-- Closed rational enclosure, in the units already checked by a frozen study. -/
+structure Band where
+  lo : Rat
+  hi : Rat
+
+def Band.product (a b : Band) : Band := Id.run do
+  let mut lo := a.lo * b.lo
+  let mut hi := lo
+  for p in [a.lo*b.hi, a.hi*b.lo, a.hi*b.hi] do
+    if p < lo then lo := p
+    if p > hi then hi := p
+  return ⟨lo,hi⟩
+
+def Recipe.bounds (xs : List Band) (parents : List (String × Band)) : Recipe → Except String Band
+  | .input i => do
+    let some a := xs.get? i | throw "missing interval input"
+    return a
+  | .external scope => do
+    let some x := parents.lookup scope | throw s!"missing parent enclosure: {scope}"
+    return x
+  | .scale k t => do return (Band.mk k k).product (← bounds xs parents t)
+  | .binary op a b => do
+    let x ← bounds xs parents a
+    let y ← bounds xs parents b
+    if op == "+" then return ⟨x.lo+y.lo,x.hi+y.hi⟩
+    if op == "-" then
+      if a == b then return ⟨0,0⟩
+      return ⟨x.lo-y.hi,x.hi-y.lo⟩
+    if op == "/" then
+      if y.lo <= 0 && 0 <= y.hi then throw "divisor interval contains zero"
+      if a == b then return ⟨1,1⟩
+      return x.product ⟨1/y.hi,1/y.lo⟩
+    if op == "*" then
+      let p := x.product y
+      if a == b && x.lo <= 0 && 0 <= x.hi then return ⟨0,p.hi⟩
+      return p
+    throw "unsupported enclosure operation"
 
 structure Term where
   text : String
   cost : Nat
   value : List Q → Option Q
   uses : List String := []
-  recipe : Recipe := .external
+  recipe : Recipe := .external ""
 
 private def pairs (left right : List Term) : List Term := Id.run do
   let mut acc := []
@@ -146,7 +185,7 @@ private def Study.bindMemory (s source : Study) (t : Term) (scope : String) : Ex
   let applyTerm := fun (xs : List Q) => do
     let inputs ← indices.mapM (fun i => xs.get? i)
     t.value inputs
-  return ⟨"@" ++ source.target,0,applyTerm,[scope],.external⟩
+  return ⟨"@" ++ source.target,0,applyTerm,[scope],.external scope⟩
 
 def Study.withSources (s : Study) (sources : List (String × Study × Term)) :
     Except String (List Term) := do

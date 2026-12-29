@@ -198,6 +198,58 @@ private def Trial.better (a b : Trial) : Bool :=
   else if a.gap != b.gap then a.gap > b.gap
   else lexEarlier a.xs b.xs
 
+private def losses (t : Symbolic.Term) (rows : List Symbolic.Row) :
+    Except String (Lean.Rat × Lean.Rat) := do
+  if rows.isEmpty then throw "empty score set"
+  let mut squared : Lean.Rat := 0
+  let mut absolute : Lean.Rat := 0
+  for r in rows do
+    let some q := t.value r.inputs | throw s!"undefined prediction: {t.text}"
+    let residual := q.n - r.y
+    squared := squared + residual * residual
+    absolute := absolute + (if residual < 0 then -residual else residual)
+  let n := Lean.mkRat rows.length 1
+  return (squared / n, absolute / n)
+
+/-- All minimum-cost fits face the same selection rows. Test outcomes never
+    participate in fitting or tie breaking. -/
+def scoreStudy (text : String) : Except String (List String) := do
+  let rows := ((text.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
+  let ["science",_,"where"] :: ("symbolic" :: args) :: body := rows | throw "expected symbolic study"
+  let (held,raw) := body.partition (fun r => ["select","test"].contains (r.headD ""))
+  let s ← Symbolic.parse args raw
+  if s.holdout.isSome then throw "use select and test instead of holdout"
+  let (validation,testing) := held.partition (fun r => r.head? == some "select")
+  if validation.isEmpty || testing.isEmpty || validation.length > 32 || testing.length > 32 then
+    throw "expected 1 to 32 rows per split"
+  let terms := s.solve
+  if terms.isEmpty then return ["no compatible expression"]
+  let parseRows := fun (rs : List (List String)) => rs.mapM (fun row =>
+    Symbolic.point s.vars (row.drop 1) s.unit)
+  let selection ← parseRows validation
+  let test ← parseRows testing
+  let keys := (s.train ++ selection ++ test).map (fun r => r.inputs.map Q.n)
+  if keys.eraseDups.length != keys.length then throw "duplicate or overlapping inputs"
+  let mut report := [s!"selection n={selection.length}; MSE in {s.unit}^2"]
+  let mut best : Option Lean.Rat := none
+  let mut winners := []
+  for t in terms do
+    let (mse,_) ← losses t selection
+    report := s!"{t.text}: {mse}" :: report
+    if best.isNone || best.any (fun b => mse < b) then
+      best := some mse
+      winners := [t]
+    else if best == some mse then winners := t :: winners
+  let [winner] := winners | return report.reverse ++ ["selection tie; test not scored"]
+  let some score := best | throw "missing selection score"
+  let (fit,_) ← losses winner s.train
+  let (mse,mae) ← losses winner test
+  let gap := mse - score
+  report := s!"selected: {winner.text}; fit MSE {fit}" :: report
+  report := s!"test n={test.length}; MSE {mse}; MAE {mae} {s.unit}; test minus selection MSE {gap}" :: report
+  if gap > 0 then report := "warning: test error increased; possible overfit or shift" :: report
+  return report.reverse
+
 def planExperiments (text : String) : Except String (List String) := do
   let rows := ((text.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
   let ["science",_,"where"] :: ("symbolic" :: args) :: body := rows | throw "expected symbolic study"
@@ -280,7 +332,7 @@ private def literal (x : Lean.Rat) := s!"(mkRat ({x.num}) {x.den})"
 -- Only fixed operators, generated indices and normalized integers enter Lean code.
 private def render : Symbolic.Recipe → Except String String
   | .input i => .ok s!"x{i}"
-  | .external => .error "cannot export an external term"
+  | .external _ => .error "cannot export an external term"
   | .scale k body => do return s!"({literal k} * {← render body})"
   | .binary op a b => do
     let x ← render a
@@ -293,7 +345,7 @@ private def render : Symbolic.Recipe → Except String String
 -- zero tests. Inner divisors are checked before any expression using them.
 private def expand : Symbolic.Recipe → Except String (String × List String)
   | .input i => .ok (s!"x{i}",[])
-  | .external => .error "cannot expand external memory"
+  | .external _ => .error "cannot expand external memory"
   | .scale k body => do
     let (x,ds) ← expand body
     return (s!"({literal k} * {x})",ds)
@@ -326,7 +378,7 @@ private structure FractionForm where
 
 private def fraction : Symbolic.Recipe → Option FractionForm
   | .input i => some ⟨s!"_x{i}",s!"_d{i}",1,0⟩
-  | .external => none
+  | .external _ => none
   | .scale k r => do
     let a ← fraction r
     return { a with top := s!"(({k.num} : Int) * {a.top})", bottom := s!"(({k.den} : Int) * {a.bottom})" }
@@ -411,13 +463,58 @@ private def findingNode (text : String) : Except String (Formula Finding) := do
     return (⟨scope,s,t⟩ : Finding)
   return ⟨scope,deps,compute⟩
 
+private def enclosure (g : Graph Finding) (name : String) (fields : List String) :
+    Except String String := do
+  let some target := lookup g name | throw s!"unknown enclosure: {name}"
+  let mut args := fields
+  let mut xs := []
+  for (key,u) in target.study.vars do
+    let l :: h :: rest := args | throw "missing endpoints"
+    args := rest
+    let lo := (← quantity l u).n
+    let hi := (← quantity h u).n
+    if lo > hi then throw s!"reversed enclosure: {key}"
+    xs := (key,(⟨lo,hi⟩ : Symbolic.Band)) :: xs
+  -- Restrict the evaluation to selected ancestors. Each node is computed once.
+  let mut needed := [name]
+  for k in g.steps.reverse do
+    if needed.contains k then
+      let some node := lookup g k | throw "missing ancestor"
+      needed := node.term.uses ++ needed
+  -- Model-output disturbances are explicit; fit tolerances are not error bars.
+  let mut errors : List (String × Lean.Rat) := []
+  if !args.isEmpty then
+    let "with" :: rest := args | throw "expected with after interval endpoints"
+    if rest.isEmpty || rest.length % 3 != 0 then throw "expected scope radius unit"
+    args := rest
+    for _ in [:rest.length / 3] do
+      let k :: d :: u :: tail := args | throw "incomplete uncertainty"
+      args := tail
+      let some node := lookup g k | throw s!"unknown uncertainty: {k}"
+      let radius := (← quantity d u).n
+      if radius < 0 || u != node.study.unit || !needed.contains k || (errors.lookup k).isSome then
+        throw s!"invalid uncertainty: {k}"
+      errors := (k,radius) :: errors
+  let mut values : List (String × Symbolic.Band) := []
+  for k in g.steps do
+    unless needed.contains k do continue
+    let some node := lookup g k | throw "missing finding"
+    let inputs ← node.study.vars.mapM fun (key,_) => do
+      let some x := xs.lookup key | throw s!"missing interval: {key}"
+      pure x
+    let band ← node.term.recipe.bounds inputs values
+    let d := (errors.lookup k).getD 0
+    values := (k,⟨band.lo-d,band.hi+d⟩) :: values
+  let some result := values.lookup name | throw "missing result"
+  return s!"{name}: enclosure [{result.lo},{result.hi}] {target.study.unit}"
+
 /-- Assess new evidence only after all candidates and their edges are frozen. -/
 def knowledge (sources : List String) : Except String (List String) := do
   let mut studies := []
   let mut checks := []
   for text in sources do
     let rows := ((text.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
-    if let ("challenge" :: _) :: _ := rows then
+    if ["challenge","enclose"].contains ((rows.headD []).headD "") then
       checks := checks ++ rows
     else studies := text :: studies
   if studies.isEmpty || studies.length > 8 || checks.length > 32 then
@@ -427,6 +524,9 @@ def knowledge (sources : List String) : Except String (List String) := do
   let mut undefined : List String := []
   let mut readings := []
   for check in checks do
+    if let "enclose" :: name :: fields := check then
+      readings := (← enclosure g name fields) :: readings
+      continue
     let "challenge" :: name :: fields := check | throw "invalid challenge"
     let some f := lookup g name | throw s!"unknown challenge: {name}"
     let u := f.study.unit

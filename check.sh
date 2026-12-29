@@ -28,6 +28,14 @@ lean LanguageTests.lean
 lean DiscoveryTests.lean
 lean SymbolicTests.lean
 lean PlanTests.lean
+lean ScoreTests.lean
+test "$(lean --run Main.lean -- score scoring.sci)" = "selection n=2; MSE in m^2
+left: 1/2
+right: 5/2
+selected: left; fit MSE 0
+test n=2; MSE 5; MAE 2 m; test minus selection MSE 9/2
+warning: test error increased; possible overfit or shift"
+lean ProductBoundsTests.lean
 test "$(lean --run Main.lean -- plan planning.sci)" = "best: left = 4 m, right = 7 m; separated 1/1 pairs; minimum positive gap 2 m
 left: [7/2,9/2] m
 right: [13/2,15/2] m"
@@ -58,11 +66,12 @@ for mutation in holdout scale; do
   grep -q "${mutation}_.*sorryAx" "$work/log"
 done
 printf '%s\n' 'Four standalone certificates checked; two invalid proofs rejected.'
-test "$(lean --run Main.lean -- network examples/knowledge/work.sci examples/knowledge/power.sci examples/knowledge/force.sci examples/knowledge/speed.sci examples/knowledge/conflict.sci)" = "Force: force = (accel * mass) N; uses [-]; conflict
+test "$(lean --run Main.lean -- network examples/knowledge/work.sci examples/knowledge/power.sci examples/knowledge/force.sci examples/knowledge/speed.sci examples/knowledge/conflict.sci examples/knowledge/enclosure.sci)" = "Force: force = (accel * mass) N; uses [-]; conflict
 Speed: speed = (distance / time) m/s; uses [-]; supported
 Power: power = (@force * @speed) W; uses [Force, Speed]; review: Force
 Work: work = (@power * time) J; uses [Power]; review: Power
-Force: predicted 12 N; observed 13 N; conflict"
+Force: predicted 12 N; observed 13 N; conflict
+Work: enclosure [27,169] J"
 lean --run Main.lean -- remember symbolic.sci > "$work/triangle.mem"
 test "$(lean --run Main.lean -- reuse "$work/triangle.mem" prism.sci)" = "assumed Triangle: @area = 1/2 * (base * height) m²; 3 fit, 1 holdout; error 0 m²
 minimum cost 1; 1 candidate(s)
