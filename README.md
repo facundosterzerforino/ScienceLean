@@ -46,7 +46,7 @@ Run in Git Bash on Windows. On Linux, replace `pwd -W` with `pwd`. Docker downlo
 docker run --rm --network none -v "$(pwd -W):/src:ro" -w /src -e ELAN_TOOLCHAIN=stable leanprovercommunity/lean4@sha256:d61f7052fa82e7e726db46984ef4f11c84525eabd4a8d1d20ba80f1ccee34018 -c 'sh science.sh circuit.sci'
 ```
 
-Replace `sh science.sh circuit.sci` with `sh check.sh` for the full test suite.
+Replace `sh science.sh circuit.sci` with `sh verify.sh` for regression tests, standalone certificates and the nine-case development benchmark. The optional `python benchmark/differential.py --seconds 0 --seed 104729` compares 100 generated arithmetic cases with Python fractions via Docker.
 
 ## 🧭 What you can trust
 
@@ -70,7 +70,7 @@ No model calls, telemetry or account needed. The examples use synthetic data.
 
 **Trace a conflicting measurement:** `sh science.sh network examples/knowledge/*.sci` checks which [dependent formulas need review](Language.md#knowledge-networks-experimental).
 
-**Check a learned expression outside ScienceLean:** [Export a standalone Lean certificate](Language.md#standalone-numeric-certificates-experimental).
+**Check the domain, scaling and individual readings outside ScienceLean:** [Export a standalone Lean certificate](Language.md#standalone-numeric-certificates-experimental).
 
 **Try cross-model reasoning:** `sh science.sh theories.sci` checks an electric motor against mechanical work and energy conservation. See [the ten laws](Language.md#laws-and-shared-predictions-experimental).
 

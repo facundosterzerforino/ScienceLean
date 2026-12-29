@@ -220,6 +220,76 @@ private def render : Symbolic.Recipe → Except String String
     unless ["+","-","*"].contains op do throw "unknown proof operator"
     return s!"({x} {op} {y})"
 
+-- Unfold every partial division into a total expression and a list of
+-- zero tests. Inner divisors are checked before any expression using them.
+private def expand : Symbolic.Recipe → Except String (String × List String)
+  | .input i => .ok (s!"x{i}",[])
+  | .external => .error "cannot expand external memory"
+  | .scale k body => do
+    let (x,ds) ← expand body
+    return (s!"({literal k} * {x})",ds)
+  | .binary op a b => do
+    let (x,ds) ← expand a
+    let (y,es) ← expand b
+    unless ["+","-","*","/"].contains op do throw "invalid operator"
+    return (s!"({x} {op} {y})",ds ++ es ++ (if op == "/" then [y] else []))
+
+private def specification (args : String) (recipe : Symbolic.Recipe) : Except String String := do
+  let (value,denoms) ← expand recipe
+  let guards := denoms.eraseDups
+  let rhs := guards.foldr (fun d e => s!"if ({d} == 0) then none else {e}") ("some " ++ value)
+  let cases := guards.enum.map (fun (i,d) => s!"by_cases h{i} : ({d} == 0) = true")
+  let hs := guards.enum.map (fun (i,_) => s!"h{i}")
+  let solve := "simp [model, divide, " ++ String.intercalate ", " hs ++ "]"
+  let tactic := if guards.isEmpty then "rfl" else String.intercalate " <;> " (cases ++ [solve])
+  return s!"theorem model_spec ({args} : Rat) :
+    model {args} = ({rhs}) := by
+  {tactic}
+#print axioms model_spec"
+
+-- A separate fraction interpretation: input i is _xᵢ / _dᵢ. Never cancel
+-- factors: the executable domain above remains authoritative at poles.
+private structure FractionForm where
+  top : String
+  bottom : String
+  topDegree : Nat
+  bottomDegree : Nat
+
+private def fraction : Symbolic.Recipe → Option FractionForm
+  | .input i => some ⟨s!"_x{i}",s!"_d{i}",1,0⟩
+  | .external => none
+  | .scale k r => do
+    let a ← fraction r
+    return { a with top := s!"(({k.num} : Int) * {a.top})", bottom := s!"(({k.den} : Int) * {a.bottom})" }
+  | .binary op l r => do
+    let a ← fraction l
+    let b ← fraction r
+    if op == "*" then
+      return ⟨s!"({a.top} * {b.top})",s!"({a.bottom} * {b.bottom})",
+        a.topDegree+b.topDegree,a.bottomDegree+b.bottomDegree⟩
+    if op == "/" then
+      return ⟨s!"({a.top} * {b.bottom})",s!"({a.bottom} * {b.top})",
+        a.topDegree+b.bottomDegree,a.bottomDegree+b.topDegree⟩
+    guard ((op == "+" || op == "-") && a.topDegree+b.bottomDegree == a.bottomDegree+b.topDegree)
+    return ⟨s!"(({a.top} * {b.bottom}) {op} ({a.bottom} * {b.top}))",
+      s!"({a.bottom} * {b.bottom})",a.topDegree+b.bottomDegree,a.bottomDegree+b.bottomDegree⟩
+
+private def scaleLemma (count : Nat) (label expr : String) (degree : Nat) : String := Id.run do
+  let ids := List.range count
+  let args := String.intercalate " " (ids.map (fun i => s!"_x{i} _d{i}"))
+  let scaled := String.intercalate " " (ids.map (fun i => s!"(k * _x{i}) _d{i}"))
+  let rhs := (List.range degree).foldl (fun s _ => s!"(k * {s})") (s!"{label} {args}")
+  let law := s!"theorem scale_{label} ({args} k : Int) : {label} {scaled} = {rhs} := by"
+  let tactic := if degree == 0 then "rfl" else
+    s!"simp only [{label}, Int.mul_add, Int.add_mul, Int.mul_sub, Int.sub_mul, Int.mul_assoc, Int.mul_left_comm, Int.mul_comm]"
+  return s!"def {label} ({args} : Int) : Int := {expr}\n{law}\n  {tactic}\n#print axioms scale_{label}"
+
+private def scaling (n : Nat) (r : Symbolic.Recipe) : List String :=
+  match fraction r with
+  | none => ["-- Mixed degrees: no uniform scaling claim."]
+  | some f => ["-- Integer fractions: scale all input numerators; interpret only where defined.",
+    scaleLemma n "num" f.top f.topDegree, scaleLemma n "den" f.bottom f.bottomDegree]
+
 private def statement (label : String) (t : Symbolic.Term) (err : Q) (r : Symbolic.Row) :
     Except String String := do
   let some q := t.value r.inputs | throw "undefined prediction"
@@ -240,6 +310,7 @@ def emit (text : String) : Except String (List String) := do
     lines := lines ++ [s!"-- x{i}: {k} ({u})"]
   lines := lines ++ [s!"-- Output unit: {s.unit}",
     s!"def model ({args} : Rat) : Option Rat := do\n  return {← render t.recipe}"]
+  lines := lines ++ [← specification args t.recipe] ++ scaling names.length t.recipe
   for (i,r) in s.train.reverse.enum do
     lines := lines ++ [← statement s!"fit_{i+1}_ok" t s.err r]
   return lines ++ [← statement "holdout_ok" t s.err h, "end ScienceLeanCertificate"]

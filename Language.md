@@ -258,3 +258,11 @@ sh science.sh prove symbolic.sci > Triangle.lean && lean Triangle.lean
 `prove` exports a Lean source file, not a verification verdict. Check it separately with Lean 4.10.0. The [sample](examples/certificates/Triangle.lean) needs only `import Lean`. Each theorem recomputes the expression at one exact input tuple, checks the stated prediction, then checks the closed interval around the observation. Division by zero yields no prediction. The holdout theorem is separate from training. Proofs use `by decide` and include an axiom audit.
 
 Only standalone symbolic studies with one minimum-cost candidate and a passing holdout can be exported. The file includes the numeric data. The exporter renders the expression tree, not executable text from the model. Compare the embedded observations and tolerance with the source. Units are comments in the certificate: the theorems do not prove dimensional correctness, data provenance, search optimality or generalization beyond these rows.
+
+### General properties in the same certificate
+
+`model_spec` describes the executable result for arbitrary rational inputs. Nested divisions are guarded from the inside out. An invalid denominator gives `none`, even if a simplified formula could cancel the factor.
+
+For homogeneous expressions, `scale_num` and `scale_den` prove separate identities in an uncancelled integer fraction representation. For each input `_x / _d`, multiply `_x` by an arbitrary integer `k` while keeping `_d` fixed. In the triangle example the numerator gains a factor of `k²` and the denominator is unchanged. For speed both gain `k`, so the ratio stays the same wherever both versions are defined. These integer identities are not a formal equivalence proof between the fraction translation and `Lean.Rat`. Mixed-degree sums such as `start + speed * time` get no uniform scaling claim.
+
+`sh verify.sh` checks four generated certificates with the project import path cleared, rejects a changed holdout and an incorrect scale exponent, and runs the public development benchmark. It does not validate real-world observations or demonstrate blind discovery.

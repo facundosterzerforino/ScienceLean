@@ -30,14 +30,30 @@ lean SymbolicTests.lean
 lean MemoryTests.lean
 lean KnowledgeTests.lean
 lean CertificateTests.lean
-lean --run Main.lean -- prove symbolic.sci > "$work/Triangle.lean"
-LEAN_PATH= lean "$work/Triangle.lean" > "$work/audit"
-grep -q 'holdout_ok' "$work/audit"
-if grep -Eq 'sorryAx|ofReduceBool' "$work/audit"; then exit 1; fi
-grep -q 'fit_3_ok' "$work/audit"
-lean --run Main.lean -- prove examples/knowledge/speed.sci > "$work/Speed.lean"
-LEAN_PATH= lean "$work/Speed.lean" > "$work/speed-audit"
-grep -q 'holdout_ok' "$work/speed-audit"
+verify_certificate() {
+  lean --run Main.lean -- prove "$1" > "$work/$2.lean"
+  LEAN_PATH= lean "$work/$2.lean" > "$work/$2.audit" || { grep 'error' "$work/$2.audit"; exit 1; }
+  grep -q 'model_spec' "$work/$2.audit"
+  grep -q 'holdout_ok' "$work/$2.audit"
+  if grep -Eq 'sorryAx|ofReduceBool' "$work/$2.audit"; then exit 1; fi
+}
+verify_certificate symbolic.sci Triangle
+verify_certificate examples/knowledge/speed.sci Speed
+verify_certificate examples/certificates/difference.sci Difference
+verify_certificate examples/certificates/mixed.sci Mixed
+for name in Triangle Speed Difference; do
+  grep -q 'scale_num' "$work/$name.audit"
+  grep -q 'scale_den' "$work/$name.audit"
+done
+grep -q 'fit_3_ok' "$work/Triangle.audit"
+if grep -q 'scale_num' "$work/Mixed.audit"; then exit 1; fi
+for mutation in holdout scale; do
+  lean --run CertificateTests.lean -- "$mutation" "$work/Triangle.lean" > "$work/Invalid.lean"
+  if LEAN_PATH= lean "$work/Invalid.lean" > "$work/log" 2>&1; then exit 1; fi
+  grep -q 'error:' "$work/log"
+  grep -q "${mutation}_.*sorryAx" "$work/log"
+done
+printf '%s\n' 'Four standalone certificates checked; two invalid proofs rejected.'
 test "$(lean --run Main.lean -- network examples/knowledge/work.sci examples/knowledge/power.sci examples/knowledge/force.sci examples/knowledge/speed.sci examples/knowledge/conflict.sci)" = "Force: force = (accel * mass) N; uses [-]; conflict
 Speed: speed = (distance / time) m/s; uses [-]; supported
 Power: power = (@force * @speed) W; uses [Force, Speed]; review: Force
