@@ -1,0 +1,39 @@
+# ScienceLean — local research roadmap
+
+Baseline: 87da124 on main. Existing `sh verify.sh` plus `python -E -B benchmark/differential.py --seconds 0 --seed 104729` passed before branching. The nine public cases are development checks, not blind validation. Keep the offline CLI stable. Default to synthetic mechanics / electrical / geometry examples only. Each box needs implementation, positive and negative tests, documented limits and reproducible evidence. Record the next uncompleted action below for interrupted work. Mark partial work explicitly. Do not mark external evidence as delivered by a simulation.
+
+## 2. Scientific robustness
+
+- [ ] Multivariable experiment design: rank unseen settings for tied frozen symbolic terms using hard error bands. Distinguish ambiguity, undefined values, and genuine separation. Do not inspect outcomes or holdouts when planning.
+- [ ] Propagate input and parent uncertainty through the network, including signed products, division crossing zero and shared dependencies; distinguish conservative enclosures from confidence intervals.
+- [ ] Add reproducible statistical comparison and overfit diagnostics with separate training, selection and untouched test data. Require equal observation sets and document assumptions.
+- [ ] Extend symbolic search beyond two operators with explicit cost/evaluation limits and canonicalization; bound duplicate growth and disclose truncation.
+- [ ] Support roots, exp, log and trig with domain and dimension checks, validated error bounds, and a visible separation from exact results. No unverified approximation in formal claims.
+- [ ] Prove supported algebraic equivalences with explicit domain guards; include removable poles. Connect the fraction interpretation to executable semantics or leave that gap open.
+- [ ] Blind evaluation harness: freeze hypotheses before revealing independently held-out inputs/targets, audit leakage and report failures. Separate developer-controlled synthetic tests from a real independent evaluation.
+
+## 3. Usable platform
+
+- [ ] CSV data import and schema validation, explicit units and split roles, malformed input tests, no formula execution.
+- [ ] Versioned, extensible law library with applicability conditions, unit signatures and provenance.
+- [ ] Persistent versioned evidence graph: revisions, replay, rollback and selective invalidation of affected nodes; non-destructive local storage.
+- [ ] Documented programmatic API with structured errors, stable data schema and an end-to-end consumer test.
+- [ ] Offline visualization and graphical interface for model exploration, dependency review and certificate inspection; test without a public listener.
+- [ ] Optional local AI proposal interface with a mock adapter and strict data validation. No network calls, secrets or code execution from generated content. A mock is not a live model evaluation.
+- [ ] Reproducible tutorials, setup, version compatibility and a single verified local acceptance path.
+
+## 4. Bounded autonomous research and evaluation
+
+- [ ] Combine alternative generators, experiment choice and virtual measurements into a bounded iteration with separate evidence, revision traces, abstention, budget stop and deterministic replay.
+- [ ] Rediscovery trials on unseen synthetic physical systems with unlabeled target equations, meaningful baselines, denominators, negative controls and selection bias disclosures.
+- [ ] Compare with other tools on identical splits, metrics and budgets, respecting available dependencies. A hand-coded baseline alone is not a comparison with external tools.
+- [ ] Reproducible experiment package and local paper draft with limitations. Do not submit or publish.
+- [ ] Independent validation by real researchers and external blind evaluation. Requires actual external participation and permission. Never simulate approval, contact others or share artifacts without authorization.
+
+## Closure
+
+- [ ] Full regression, benchmark, independent arithmetic oracle and new acceptance checks at final code revision; review results and list outstanding scientific or operational limitations. This is a bounded research agenda, not proof of general autonomous science.
+
+## Handoff
+
+Next: implement the first item in phase 2. Start from Symbolic.Study.solve and Symbolic.Term.value. Prefer small tested commits. Only change this worktree, not main.
