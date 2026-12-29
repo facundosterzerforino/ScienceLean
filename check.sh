@@ -20,8 +20,15 @@ lean GraphTests.lean
 lean -o $work/Network.olean Network.lean
 lean NetworkTests.lean
 lean Demo.lean
+lean -o $work/Discovery.olean Discovery.lean
 lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
+lean DiscoveryTests.lean
+test "$(lean --run Main.lean -- hypotheses.sci)" = "fit: 6 of 6 powers
+probe time = 1/4 s: separated pairs = 13; read 5/16 m; 2 remain
+probe time = 3/2 s: separated pairs = 1; read 45/4 m; 1 remain
+candidate: distance = k * time^2; k = [43/9,47/9] m/s²
+holdout: compatible (1 of 1); no refit"
 test "$(lean --run Main.lean -- design.sci)" = "t2 = 1 s^2
 factor = 36 m^2·s^-2
 proposed = 36 m/s²

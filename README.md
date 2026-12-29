@@ -62,6 +62,8 @@ No model calls, telemetry or account needed. The examples use synthetic data.
 
 **Automatic law selection:** `sh science.sh discovery.sci` checks a power claim without naming any laws. [Audit syntax and limits](Language.md#automatic-law-selection-experimental).
 
+**Fit hypotheses and choose measurements:** `sh science.sh hypotheses.sci` replays a two-probe search with a reserved reading. [Limits and syntax](Language.md#bounded-discovery-experimental).
+
 **Try cross-model reasoning:** `sh science.sh theories.sci` checks an electric motor against mechanical work and energy conservation. See [the ten laws](Language.md#laws-and-shared-predictions-experimental).
 
 **Explore:** [ScienceLib · historical challenges](ScienceLib.md) · [Benchmark](benchmark/README.md) · [Language guide](Language.md) · [Graph examples](NetworkTests.lean) · [Original design](Design.md) · [Related work](PriorArt.md)

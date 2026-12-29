@@ -4,6 +4,7 @@ import Statistics
 import Conservation
 import Bounds
 import Laws
+import Discovery
 namespace ScienceLean.Language
 open ScienceLean.Network
 
@@ -157,9 +158,62 @@ private def sweepReport (g : Graph Q) (s : Sweep) : Except String String := do
     return s!"best of {count}: {best}; gap {gap} {err.u}"
   return s!"no counterexample in {count} sampled points (not a proof)"
 
+private def discover (spec : List String) (rows : List (List String)) : Except String (List String) := do
+  let ["discover",y,yu,"from",x,xu,"error",d,du,"budget",n] := spec | throw "invalid discover header"
+  let some budget := n.toNat? | throw "invalid discovery budget"
+  let err ← quantity d du
+  let xUnit ← quantity "1" xu
+  if x == y || du != yu || err.n < 0 || budget > 64 then throw "invalid discovery settings"
+  let mut prior : Option Q := none
+  let mut seen : List Lean.Rat := []
+  let mut train : List Discovery.Point := []
+  let mut pool := []
+  let mut holdout : Option Discovery.Point := none
+  for row in rows do
+    if row.isEmpty then continue
+    if let ["coefficient",unit] := row then
+      if prior.isSome then throw "duplicate coefficient constraint"
+      prior := some (← quantity "1" unit)
+      continue
+    let [kind,a,u,b,w] := row | throw "expected discovery point"
+    let input ← quantity a u
+    let output ← quantity b w
+    if u != xu || w != yu then throw "discovery unit mismatch"
+    if input.n <= 0 || seen.contains input.n then throw "expected distinct positive settings"
+    if seen.length >= 64 then throw "discovery exceeds 64 points"
+    seen := input.n :: seen
+    let pt : Discovery.Point := ⟨input.n,output.n⟩
+    match kind with
+    | "fit" => train := pt :: train
+    | "pool" => pool := pt :: pool
+    | "holdout" =>
+      if holdout.isSome then throw "expected one holdout"
+      holdout := some pt
+    | _ => throw "unknown discovery role"
+  let first :: rest := train.reverse | throw "missing fit data"
+  let coefficientDim := fun (m : Discovery.Model) =>
+    List.zipWith (fun a b => a - m.power * b) err.dim xUnit.dim
+  let models := (Discovery.fit first rest err.n).filter fun m =>
+    !prior.any (fun q => q.dim != coefficientDim m)
+  let mut report := [s!"fit: {models.length} of {Discovery.powers.length} powers"]
+  let (survivors,log,reason) := Discovery.explore models err.n pool.reverse budget
+  for trial in log do
+    report := s!"probe {x} = {trial.point.x} {xu}: separated pairs = {trial.score}; read {trial.point.y} {yu}; {trial.remaining} remain" :: report
+  if reason != "" then report := reason :: report
+  for m in survivors do
+    let unit := Q.u ⟨1,coefficientDim m⟩
+    report := s!"candidate: {y} = k * {x}^{m.power}; k = [{m.lo},{m.hi}] {unit}" :: report
+  let some check := holdout | return report.reverse ++ ["holdout: untested"]
+  if survivors.isEmpty then return report.reverse ++ ["holdout: no candidate to test"]
+  let hits := (Discovery.refineModels survivors err.n check).length
+  let status := if hits == 0 then "conflict" else "compatible"
+  return report.reverse ++ [s!"holdout: {status} ({hits} of {survivors.length}); no refit"]
+
 def run (text : String) : Except String (List String) := do
   let header :: rows := (text.splitOn "\n").map tokens | throw "empty"
   let ["science",_,"where"] := header | throw "expected science NAME where"
+  if let ("discover" :: args) :: data := rows.filter (fun r => !r.isEmpty) then
+    return ← discover ("discover" :: args) data
   let mut sweeps : List Sweep := []
   let mut audits : List (String × String × Q × Lean.Rat × List String) := []
   let mut groups : List (String × String) := []
@@ -284,6 +338,7 @@ def review (paper draft : String) : Except String (List String) := do
     let cited := fun (n u : String) => (words.zip (words.drop 1)).any fun (v,w) =>
       v == n && (w == u || w == u ++ ".")
     match tokens decl with
+    | "discover" :: _ => throw "run discovery outside source review"
     | "design" :: _ | "counterexample" :: _ => throw "run hypothetical sweeps outside source review"
     | ["input",_,_,n,u] => unless cited n u do throw s!"uncited quantity: {n} {u}"
     | mode :: _ :: ":=" :: n :: u :: "±" :: d :: w :: "using" :: _ =>

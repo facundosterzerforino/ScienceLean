@@ -8,5 +8,6 @@ lean -o "$work/Network.olean" Network.lean
 lean -o "$work/Bounds.olean" Bounds.lean
 lean -o "$work/Conservation.olean" Conservation.lean
 lean -o "$work/Laws.olean" Laws.lean
+lean -o "$work/Discovery.olean" Discovery.lean
 lean -o "$work/Language.olean" Language.lean
 lean --run Main.lean -- "$@"

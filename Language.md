@@ -172,3 +172,25 @@ design proposed vs reference varying radius from 1 to 3 step 0.5 m error 1 m/s²
 ```
 
 The last line reports the largest gap between closed reading intervals, with ties going to the first setting. The score is the absolute prediction difference minus twice the shared absolute error bound. This assumes exact inputs and predictions with a constant hard measurement error, not a standard deviation. Touching intervals are inconclusive. If no point separates the models, the tool reports the strict error threshold or identical predictions. The result is limited to the sampled grid, not an optimum over continuous settings.
+
+## Bounded discovery (experimental)
+
+Run `sh science.sh hypotheses.sci`. Use a standalone discovery model, not a quoted draft or graph:
+
+```text
+science Fall where
+discover distance m from time s error 0.5 m budget 2
+fit 1 s 5 m
+pool 0.5 s 1.25 m
+pool 1.5 s 11.25 m
+pool 0.25 s 0.3125 m
+holdout 3 s 45 m
+```
+
+The search tries `y = k * x^p` for integer powers −2 through 3. For each power it intersects the closed intervals `[(y-error)/x^p, (y+error)/x^p]` for all `fit` readings. Input settings are exact, positive and distinct; the shared absolute error is nonnegative. At least one fit row is required. Units must match the header. The coefficient has dimensions `[y]/[x]^p`; an optional `coefficient m/s²` line restricts the search by known units. Such a restriction can select the exponent by itself.
+
+Each round scores the remaining `pool` settings by the number of pairs with disjoint possible reading intervals (prediction range expanded by the error on each side). Ties favor smaller x. Only then is the selected reading used to narrow the candidates. The loop stops with zero or one power, no guaranteed separation, an empty pool, or an exhausted budget. Limits: 64 total points and a budget of 0–64 probes. Omit pool rows to fit only.
+
+Here the first probe at 0.25 s leaves powers 2 and 3. At 1.5 s the reading leaves only power 2 with k in [43/9,47/9] m/s². The optional single `holdout` is checked for overlap after selection without changing the reported candidates. Try 99 m instead of 45 m: the same search now ends in conflict.
+
+This is deterministic replay of supplied data, not an instrument driver. Only the planner is blind to unselected readings; all rows are parsed. The holdout check does not establish data independence, causation or a unique law. The score is a one-step heuristic; overlapping bands can still provide information. These operations are executable Lean code, not a proof of the discovery algorithm.
