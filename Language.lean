@@ -204,6 +204,48 @@ def reuse (archive model : String) : Except String (List String) := do
     s!"{source.train.length} fit, 1 holdout; error {source.err.n} {source.unit}"
   return info :: study.report winners
 
+namespace Certificate
+
+private def literal (x : Lean.Rat) := s!"(mkRat ({x.num}) {x.den})"
+
+-- Only fixed operators, generated indices and normalized integers enter Lean code.
+private def render : Symbolic.Recipe → Except String String
+  | .input i => .ok s!"x{i}"
+  | .external => .error "cannot export an external term"
+  | .scale k body => do return s!"({literal k} * {← render body})"
+  | .binary op a b => do
+    let x ← render a
+    let y ← render b
+    if op == "/" then return s!"(← divide {x} {y})"
+    unless ["+","-","*"].contains op do throw "unknown proof operator"
+    return s!"({x} {op} {y})"
+
+private def statement (label : String) (t : Symbolic.Term) (err : Q) (r : Symbolic.Row) :
+    Except String String := do
+  let some q := t.value r.inputs | throw "undefined prediction"
+  let xs := String.intercalate " " (r.inputs.map (fun x => literal x.n))
+  let claim := s!"within (model {xs}) {literal q.n} {literal r.y} {literal err.n}"
+  return s!"theorem {label} : {claim} = true := by decide\n#print axioms {label}"
+
+private def preamble := "import Lean\nnamespace ScienceLeanCertificate\nopen Lean (Rat mkRat)\n\ndef divide (a b : Rat) : Option Rat :=\n  if b == 0 then none else some (a / b)\n\ndef within (result : Option Rat) (predicted observed err : Rat) : Bool :=\n  result == some predicted && 0 <= err && observed - err <= predicted && predicted <= observed + err\n"
+
+def emit (text : String) : Except String (List String) := do
+  let (scope,s) ← memoryStudy text
+  let (_,t) ← certify scope s
+  let some h := s.holdout | throw "missing proof holdout"
+  let names := s.vars.enum.map (fun (i,_) => s!"x{i}")
+  let args := String.intercalate " " names
+  let mut lines := [preamble]
+  for (i,(k,u)) in s.vars.enum do
+    lines := lines ++ [s!"-- x{i}: {k} ({u})"]
+  lines := lines ++ [s!"-- Output unit: {s.unit}",
+    s!"def model ({args} : Rat) : Option Rat := do\n  return {← render t.recipe}"]
+  for (i,r) in s.train.reverse.enum do
+    lines := lines ++ [← statement s!"fit_{i+1}_ok" t s.err r]
+  return lines ++ [← statement "holdout_ok" t s.err h, "end ScienceLeanCertificate"]
+
+end Certificate
+
 private structure Finding where
   scope : String
   study : Symbolic.Study

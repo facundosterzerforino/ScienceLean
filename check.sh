@@ -29,6 +29,15 @@ lean DiscoveryTests.lean
 lean SymbolicTests.lean
 lean MemoryTests.lean
 lean KnowledgeTests.lean
+lean CertificateTests.lean
+lean --run Main.lean -- prove symbolic.sci > "$work/Triangle.lean"
+LEAN_PATH= lean "$work/Triangle.lean" > "$work/audit"
+grep -q 'holdout_ok' "$work/audit"
+if grep -Eq 'sorryAx|ofReduceBool' "$work/audit"; then exit 1; fi
+grep -q 'fit_3_ok' "$work/audit"
+lean --run Main.lean -- prove examples/knowledge/speed.sci > "$work/Speed.lean"
+LEAN_PATH= lean "$work/Speed.lean" > "$work/speed-audit"
+grep -q 'holdout_ok' "$work/speed-audit"
 test "$(lean --run Main.lean -- network examples/knowledge/work.sci examples/knowledge/power.sci examples/knowledge/force.sci examples/knowledge/speed.sci examples/knowledge/conflict.sci)" = "Force: force = (accel * mass) N; uses [-]; conflict
 Speed: speed = (distance / time) m/s; uses [-]; supported
 Power: power = (@force * @speed) W; uses [Force, Speed]; review: Force

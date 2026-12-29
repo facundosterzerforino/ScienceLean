@@ -246,3 +246,15 @@ Each file is a symbolic study, a `remember` archive replayed as a root, or a lis
 `challenge Force 4 3 -> 13` compares a later reading with the frozen prediction using the source variable order, units and error. In the example the model predicts 12 N. Power uses Force and Speed; Work uses Power. Force conflicts, Power and Work require review, and Speed stays supported. Omit the challenge file for the baseline. A later match does not cancel a conflict. Undefined predictions also trigger review.
 
 Only terms actually present in the selected expression propagate review, not unused assumptions. `supported` means the fit and holdout passed and no supplied evidence flagged the node or its dependencies. It does not certify the law. The network is rebuilt from files each run, without changing archives, propagating numeric uncertainty or refitting to challenges. The example assumes constant collinear force and motion.
+
+## Standalone numeric certificates (experimental)
+
+Use a new output path: shell redirection overwrites an existing file.
+
+```sh
+sh science.sh prove symbolic.sci > Triangle.lean && lean Triangle.lean
+```
+
+`prove` exports a Lean source file, not a verification verdict. Check it separately with Lean 4.10.0. The [sample](examples/certificates/Triangle.lean) needs only `import Lean`. Each theorem recomputes the expression at one exact input tuple, checks the stated prediction, then checks the closed interval around the observation. Division by zero yields no prediction. The holdout theorem is separate from training. Proofs use `by decide` and include an axiom audit.
+
+Only standalone symbolic studies with one minimum-cost candidate and a passing holdout can be exported. The file includes the numeric data. The exporter renders the expression tree, not executable text from the model. Compare the embedded observations and tolerance with the source. Units are comments in the certificate: the theorems do not prove dimensional correctness, data provenance, search optimality or generalization beyond these rows.

@@ -7,11 +7,18 @@ structure Row where
   inputs : List Q
   y : Rat
 
+inductive Recipe where
+  | input (index : Nat)
+  | binary (op : String) (a b : Recipe)
+  | scale (k : Rat) (body : Recipe)
+  | external
+
 structure Term where
   text : String
   cost : Nat
   value : List Q → Option Q
   uses : List String := []
+  recipe : Recipe := .external
 
 private def pairs (left right : List Term) : List Term := Id.run do
   let mut acc := []
@@ -25,12 +32,12 @@ private def pairs (left right : List Term) : List Term := Id.run do
           let y ← b.value xs
           (combineQ op x y).toOption
         let t : Term := ⟨s!"({a.text} {op} {b.text})", a.cost + b.cost + 1, compute,
-          (a.uses ++ b.uses).eraseDups⟩
+          (a.uses ++ b.uses).eraseDups, .binary op a.recipe b.recipe⟩
         acc := t :: acc
   return acc.reverse
 
 private def enumerate (names : List String) (ops : Nat) (extra : List Term) : List Term := Id.run do
-  let raw : List Term := names.enum.map fun (i,k) => ⟨k,0,(fun xs => xs.get? i),[]⟩
+  let raw : List Term := names.enum.map fun (i,k) => ⟨k,0,(fun xs => xs.get? i),[],.input i⟩
   let leaves := raw ++ extra
   if ops == 0 then return leaves
   let binary := pairs leaves leaves
@@ -62,7 +69,7 @@ private def calibrate (err : Q) (rows : List Row) (t : Term) : Option Term := do
   if l <= 1 && 1 <= h then return t
   let k := (l+h)/2
   let scaled := fun (xs : List Q) => (t.value xs).map fun q => { q with n := k*q.n }
-  return ⟨s!"{k} * {t.text}",t.cost+1,scaled,t.uses⟩
+  return ⟨s!"{k} * {t.text}",t.cost+1,scaled,t.uses,.scale k t.recipe⟩
 
 def select (ts : List Term) (err : Q) (rows : List Row) : List Term :=
   let fits := (ts.filterMap (calibrate err rows)).filter fun t => rows.all (matchesRow t err)
@@ -139,7 +146,7 @@ private def Study.bindMemory (s source : Study) (t : Term) (scope : String) : Ex
   let applyTerm := fun (xs : List Q) => do
     let inputs ← indices.mapM (fun i => xs.get? i)
     t.value inputs
-  return ⟨"@" ++ source.target,0,applyTerm,[scope]⟩
+  return ⟨"@" ++ source.target,0,applyTerm,[scope],.external⟩
 
 def Study.withSources (s : Study) (sources : List (String × Study × Term)) :
     Except String (List Term) := do

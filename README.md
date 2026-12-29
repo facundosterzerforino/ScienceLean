@@ -70,6 +70,8 @@ No model calls, telemetry or account needed. The examples use synthetic data.
 
 **Trace a conflicting measurement:** `sh science.sh network examples/knowledge/*.sci` checks which [dependent formulas need review](Language.md#knowledge-networks-experimental).
 
+**Check a learned expression outside ScienceLean:** [Export a standalone Lean certificate](Language.md#standalone-numeric-certificates-experimental).
+
 **Try cross-model reasoning:** `sh science.sh theories.sci` checks an electric motor against mechanical work and energy conservation. See [the ten laws](Language.md#laws-and-shared-predictions-experimental).
 
 **Explore:** [ScienceLib · historical challenges](ScienceLib.md) · [Benchmark](benchmark/README.md) · [Language guide](Language.md) · [Graph examples](NetworkTests.lean) · [Original design](Design.md) · [Related work](PriorArt.md)
