@@ -7,6 +7,7 @@ import Laws
 import Discovery
 import Symbolic
 import Elementary
+import Paper
 namespace ScienceLean.Language
 open ScienceLean.Network
 
@@ -504,6 +505,9 @@ private def statement (label : String) (t : Symbolic.Term) (err : Q) (r : Symbol
 private def preamble := "import Lean\nnamespace ScienceLeanCertificate\nopen Lean (Rat mkRat)\n\ndef divide (a b : Rat) : Option Rat :=\n  if b == 0 then none else some (a / b)\n\ndef within (result : Option Rat) (predicted observed err : Rat) : Bool :=\n  result == some predicted && 0 <= err && observed - err <= predicted && predicted <= observed + err\n"
 
 def emit (text : String) : Except String (List String) := do
+  let rows := ((text.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
+  if let ["science",_,"where"] :: ("significance_threshold" :: args) :: data := rows then
+    return ← Paper.emit args data
   let (scope,s) ← memoryStudy text
   let (_,t) ← certify scope s
   let some h := s.holdout | throw "missing proof holdout"
@@ -641,6 +645,7 @@ def run (text : String) : Except String (List String) := do
   let header :: rows := (text.splitOn "\n").map tokens | throw "empty"
   let ["science",_,"where"] := header | throw "expected science NAME where"
   let lines := rows.filter (fun r => !r.isEmpty)
+  if let ("significance_threshold" :: args) :: data := lines then return ← Paper.run args data
   if let ("bound" :: _) :: _ := lines then return ← Elementary.run lines
   if let ("symbolic" :: args) :: data := lines then return ← Symbolic.run args data
   if let ("discover" :: args) :: data := lines then

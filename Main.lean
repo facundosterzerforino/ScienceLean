@@ -3,7 +3,7 @@ open ScienceLean.Language
 
 def main (args : List String) : IO Unit := do
   if args == ["--version"] then return ← IO.println "ScienceLean 1.0.0"
-  if args == ["--help"] then return ← IO.println "Usage: sh science.sh MODEL.sci | review SOURCE DRAFT | freeze TRAIN | predict FROZEN INPUTS | judge FROZEN INPUTS PREDICTIONS KEY | score MODEL | plan MODEL | prove MODEL | remember SOURCE | reuse MEMORY MODEL | network FILE ..."
+  if args == ["--help"] then return ← IO.println "Usage: sh science.sh MODEL.sci | audit PAPER.sci (shell) | review SOURCE DRAFT | freeze TRAIN | predict FROZEN INPUTS | judge FROZEN INPUTS PREDICTIONS KEY | score MODEL | plan MODEL | prove MODEL | remember SOURCE | reuse MEMORY MODEL | network FILE ..."
   let result ← match args with
     | ["freeze",file] => pure ((Blind.freeze (← IO.FS.readFile file)).map (fun s => [s]))
     | ["predict",archive,queries] =>

@@ -11,6 +11,7 @@ lean KinematicsTests.lean
 lean -o "$work/Conservation.olean" Conservation.lean
 lean -o "$work/Bounds.olean" Bounds.lean
 lean -o "$work/Laws.olean" Laws.lean
+lean -o "$work/PaperStats.olean" PaperStats.lean
 lean -o "$work/ScienceLib.olean" ScienceLib.lean
 lean GreekTests.lean
 lean LawsTests.lean
@@ -24,8 +25,38 @@ lean -o $work/Discovery.olean Discovery.lean
 lean -o $work/Quantities.olean Quantities.lean
 lean -o $work/Elementary.olean Elementary.lean
 lean -o $work/Symbolic.olean Symbolic.lean
+lean -o "$work/Paper.olean" Paper.lean
 lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
+lean PaperTests.lean
+test "$(sh science.sh audit examples/audit/Bustabad.sci)" = "T3_XbaI_FtM_XX/aditivo: marked significant; p=0.093 > 0.05; conflict
+T3_XbaI_FtM_XX/aditivo: OR 0.72; CI [0.50,1.06] includes 1
+T3_XbaI_FtM_XX: significant 3/5; claimed 4; conflict
+T4_XbaI_MtF_XY: significant 2/5; claimed majority; conflict
+T6_Wald/TA: Wald 4.454 df=1 p=0.035; threshold consistent; approx p=0.035
+T6_Wald/PvuII: Wald 4.626 df=1 p=0.031; threshold consistent; approx p=0.031
+T6_Wald/XbaI: Wald 6.998 df=1 p=0.008; threshold consistent; approx p=0.008
+T6_Wald/TA_PvuII: Wald 5.093 df=2 p=0.024; threshold conflict; approx p=0.078; check df=1
+T6_Wald/TA_XbaI: Wald 4.487 df=2 p=0.034; threshold conflict; approx p=0.106; check df=1
+T6_Wald/XbaI_PvuII: Wald 5.203 df=2 p=0.023; threshold conflict; approx p=0.074; check df=1
+T6_Wald/triple: Wald 5.737 df=3 p=0.017; threshold conflict; approx p=0.125; check df=1
+T6_Wald: reported significant 7/7; Wald above 3, below 4, unresolved 0
+Lean: 28 exact checks verified; numeric p estimates not certified."
+test "$(sh science.sh audit examples/audit/Control.sci)" = "Battery: significant 2/3; claimed majority; consistent
+Lean: 4 exact checks verified; numeric p estimates not certified."
+lean --run Main.lean -- examples/audit/Alternative.sci > "$work/alt.log"
+if grep -q 'conflict' "$work/alt.log"; then exit 1; fi
+grep -Fq 'Wald above 7, below 0, unresolved 0' "$work/alt.log"
+lean --run Main.lean -- prove examples/audit/Bustabad.sci > "$work/PaperProof.lean"
+LEAN_PATH= lean "$work/PaperProof.lean" > "$work/positive"
+# Flip only the comparison for the first p; do not accept unrelated errors.
+awk '/^theorem audit_1 :/ {sub("8200 ≤ 50000", "8200 > 50000")} {print}' "$work/PaperProof.lean" > "$work/Tampered.lean"
+grep -Fq 'theorem audit_1 : 8200 > 50000' "$work/Tampered.lean"
+if LEAN_PATH= lean "$work/Tampered.lean" > "$work/negative" 2>&1; then exit 1; fi
+grep -q 'error:' "$work/negative"
+grep -q 'audit_1.*sorryAx' "$work/negative"
+grep -q 'audit_28.*does not depend on any axioms' "$work/negative"
+printf '%s\n' 'Checked paper audit, control, alternative, and rejection of flipped comparison.'
 lean BlindTests.lean
 blind=benchmark/blind
 lean --run Main.lean -- freeze "$blind/train.sci" > "$work/frozen"

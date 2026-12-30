@@ -1,5 +1,6 @@
 import Kinematics
 import Statistics
+import PaperStats
 import Conservation
 import Bounds
 import Laws

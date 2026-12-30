@@ -12,5 +12,21 @@ lean -o "$work/Discovery.olean" Discovery.lean
 lean -o "$work/Quantities.olean" Quantities.lean
 lean -o "$work/Elementary.olean" Elementary.lean
 lean -o "$work/Symbolic.olean" Symbolic.lean
+lean -o "$work/PaperStats.olean" PaperStats.lean
+lean -o "$work/Paper.olean" Paper.lean
 lean -o "$work/Language.olean" Language.lean
+if [ "${1:-}" = audit ]; then
+  if [ "$#" -ne 2 ]; then printf '%s\n' 'usage: sh science.sh audit PAPER.sci' >&2; exit 1; fi
+  # Snapshot once. The proof and the report must see the same bytes.
+  cp -- "$2" "$work/input.sci"
+  lean --run Main.lean -- prove "$work/input.sci" > "$work/Evidence.lean"
+  grep -qx 'namespace AuditCertificate' "$work/Evidence.lean" || { printf '%s\n' 'expected paper audit' >&2; exit 1; }
+  LEAN_PATH= lean "$work/Evidence.lean" > "$work/audit.log" || { cat "$work/audit.log" >&2; exit 1; }
+  n=$(grep -c '^theorem audit_' "$work/Evidence.lean")
+  test "$n" -gt 0
+  test "$(grep -c 'AuditCertificate.audit_.*does not depend on any axioms' "$work/audit.log")" -eq "$n"
+  lean --run Main.lean -- "$work/input.sci"
+  printf 'Lean: %s exact checks verified; numeric p estimates not certified.\n' "$n"
+  exit 0
+fi
 lean --run Main.lean -- "$@"

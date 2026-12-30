@@ -33,6 +33,33 @@ normal x := 5 m sigma 2 m
 
 Expected summary: `x: n=2 weighted mean=9/5 m; chi-square=13/4`.
 
+## Paper audits: reported significance and Wald decisions
+
+Run `sh science.sh audit examples/audit/Bustabad.sci`. The shell snapshots one study, generates an independent proof file from numeric data, checks it with a clean project import path and only then prints the report. Conflicts are valid findings, not program failures. `sh science.sh MODEL.sci` prints diagnostics without checking the certificate. Retain one with `sh science.sh prove MODEL.sci > Evidence.lean` and check using `LEAN_PATH= lean Evidence.lean`.
+
+```text
+science Study where
+significance_threshold 0.05
+table Outcomes
+p first 0.050 significant
+p second 0.11 or 1.25 ci 0.91 1.67
+claim significant_models = 2
+table SeparateTests
+wald interaction 5.093 df 2 p 0.024 significant
+```
+
+- Use decimals with a dot, at most six fractional places, no exponents. The threshold is in (0,1); printed p is in [0,1]. Identifiers are alphanumeric or underscore, max 64 characters. At most 1024 lines after the threshold, 64 unique rows per table. Do not mix p and Wald rows in one table. Count each reported model once; do not mix global tests with coefficient contrasts.
+- A `significant` suffix transcribes the author's mark, not an instruction to classify. An unmarked row makes no claim. Optional `or VALUE ci LOW HIGH` checks containment of 1; this is descriptive, not an assumed link to a particular test. Close a table with optional `claim majority` (strict) or `claim significant_models = N`. Counts always use the printed p and inclusive threshold, not recomputed estimates.
+- `wald ID W df D p P [significant]` assumes an upper-tail chi-square reference at alpha 0.05 with D = 1..10 [1]. Exact checks compare millionth ticks, allowing half the final printed unit for W and 0.0005 for the rounded cutoff. Touching bands are unresolved. A discrepancy solely near a rounded p boundary is also unresolved. Wald above/below counts refer to W versus its critical value, not to the printed p column.
+- A second diagnostic estimates p (W = 0..40) by a floating-point incomplete gamma series [2], rounded to three decimals. A same-side numeric mismatch is a warning, not a proof. A df=1 hint means only that the alternative matches at three places; never rewrite the author's df. No model refit, multiple-testing adjustment or causal inference occurs.
+- The certificate checks integer comparisons, counts, reported claims, interval membership and rounded critical comparisons, not the verifier, source transcription, reference distribution, floating-point p, suggestions, or empirical validity. Names are never interpolated into Lean terms. Tests include a deliberately flipped comparison. `python -E -B benchmark/wald.py` independently checks 810 numerical outputs using a separate recurrence.
+
+### Audit fixture and controls
+
+Source: K. Bustabad Anca, TFM 2016–2017, `TFMBustabadAncaKarem.pdf` (not included). Printed pp. 23, 26–28 and 30. `Bustabad.sci` transcribes the XbaI rows of tables 3 and 4, the text's count and majority claims, one OR/CI and all seven Wald rows of table 6. Decimal commas and stars are normalized. The table 6 row labels do not select a formula. This is a known development case, not a blind result. `Alternative.sci` is a synthetic sensitivity test with count claims consistent with the p column, the disputed star removed and one df instead of two or three. `Control.sci` is unrelated synthetic data at 0.01. Neither is a corrected edition of the source.
+
+References: [1] NIST/SEMATECH, e-Handbook of Statistical Methods, §1.3.6.7.4, upper-tail table, column 0.95. [2] NIST DLMF §8.7.3, incomplete gamma expansion.
+
 ## Blind arithmetic audit (experimental)
 
 Run `sh science.sh audit.sci`. Use `claim` only for an asserted calculation from exact premises, with a declared rounding allowance. `observe` is a measurement, not a logical consequence. A contradiction concerns the encoded premises and bound, not the paper as a whole. A pass does not validate the model.

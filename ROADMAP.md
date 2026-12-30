@@ -46,4 +46,9 @@ Elementary point enclosures: `sh verify.sh` passed, as did 505 grid comparisons 
 
 Guarded fraction proofs and staged freeze/predict/judge checked by `sh verify.sh`. The fixture retains one conflict and one undefined case out of three. Training-only replay is not authentication or external validation. No equivalence theorem to Lean.Rat yet. The 100-model differential and 505-point elementary checks passed.
 
-Next: strict CSV ingestion with schema, unit and split validation. Keep blind training, query and key files separate.
+## Paper verification first
+
+Acceptance rule: a reusable audit must run through the public `.sci` language without a handwritten Lean program for each paper. Transcribe only the data, assumptions and source claims, not the verdicts. Keep generated proofs, numerical diagnostics and methodological interpretation separate. Require a changed-input control and a different study. Autonomous discovery and universal import are not prerequisites.
+
+- [x] Reported significance counts, majority, OR interval membership and restricted Wald checks. `sh science.sh audit examples/audit/Bustabad.sci` generated and independently checked 28 integer statements. Alternative and unrelated control ran without conflicts. A changed proof was rejected. Internal regressions passed, including 810 diagnostic comparisons.
+- [ ] Next: identify which claims depend on disputed tests and which have separate supporting evidence. Require explicit dependency declarations and do not infer that a failed justification falsifies a hypothesis. Validate on a second, previously unseen study.
