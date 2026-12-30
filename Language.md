@@ -295,3 +295,13 @@ Endpoints are exact rationals. Enclosures are conservative, not confidence inter
 `sh science.sh score scoring.sci` uses a symbolic study with `fit`, `select` and `test` rows. The last two groups each require 1–32 distinct input tuples using the fit units. Repeated inputs across groups, missing groups, and `holdout` are rejected. All minimum-cost training candidates face the same selection points with equal weight. Undefined predictions abort scoring rather than silently dropping rows. Only the unique lowest mean squared error (MSE) advances. A tie returns without evaluating test predictions.
 
 The frozen winner reports test MSE, mean absolute error (MAE), and test minus selection MSE. The fixture selects `left` with MSE 1/2 and reports test MSE 5. A positive gap warns of possible overfitting or distribution shift, not statistical significance. All rows are supplied in one file; this is not a blinded data service. Avoid tuning on reported test results.
+
+## Elementary enclosures (experimental)
+
+Run `sh science.sh elementary.sci`. A separate study accepts 1–64 rows like `bound sqrt 2 m² -> m`. Here the interval `[1414213562,1414213563] * 1e-9 m` means 1.414213562 through 1.414213563 m inclusive. Each decimal input (at most 24 characters) is a fixed point, not a measurement interval. Outputs are rounded outward with integer floor and ceiling to at most two ticks of total width. Invalid units or out-of-range inputs reject the study rather than extrapolating.
+
+* `sqrt`: x in [0,10^12]. The input dimension must be twice the output dimension. Integer bisection checks both squared endpoints, returning a single tick for exact grid values.
+* `exp`, `sin`, `cos`: dimensionless inputs in [-1,1], radians for angles. Use the degree-16 Taylor polynomial with radius twice |x|^17/17!. The absolute tail is bounded by the exponential tail, with successive ratios at most 1/18.
+* `log`: natural logarithm on [1/2,2], dimensionless. For z=(x-1)/(x+1), use twice the sum of odd powers divided by their exponents through degree 23. Since |z| <= 1/3, the remaining absolute sum is at most 2|z|^25/(25(1-z²)).
+
+These point enclosures are not exact symbolic operators, cannot be used as such by `prove` or memory, and do not constitute formal real-analysis proofs. `python -E -B benchmark/elementary.py` checks containment and width against 80-digit Decimal calculations on a fixed grid, including signs and endpoints. This is internal numerical testing, not independent scientific validation.

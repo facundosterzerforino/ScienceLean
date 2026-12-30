@@ -22,12 +22,19 @@ lean NetworkTests.lean
 lean Demo.lean
 lean -o $work/Discovery.olean Discovery.lean
 lean -o $work/Quantities.olean Quantities.lean
+lean -o $work/Elementary.olean Elementary.lean
 lean -o $work/Symbolic.olean Symbolic.lean
 lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
 lean DiscoveryTests.lean
 lean SymbolicTests.lean
 lean DeepTests.lean
+lean ElementaryTests.lean
+test "$(lean --run Main.lean -- elementary.sci)" = "sqrt: enclosure [1414213562,1414213563] * 1e-9 m
+exp: enclosure [2718281828,2718281829] * 1e-9 1
+log: enclosure [-693147181,-693147180] * 1e-9 1
+sin: enclosure [-841470985,-841470984] * 1e-9 1
+cos: enclosure [540302305,540302306] * 1e-9 1"
 test "$(lean --run Main.lean -- deep.sci)" = "search: 2565/50000 attempts; ops <= 4
 minimum cost 5; 1 candidate(s)
 y = 2 * (x * (x * (x * (x * x))))

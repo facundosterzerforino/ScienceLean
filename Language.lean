@@ -6,6 +6,7 @@ import Bounds
 import Laws
 import Discovery
 import Symbolic
+import Elementary
 namespace ScienceLean.Language
 open ScienceLean.Network
 
@@ -558,6 +559,7 @@ def run (text : String) : Except String (List String) := do
   let header :: rows := (text.splitOn "\n").map tokens | throw "empty"
   let ["science",_,"where"] := header | throw "expected science NAME where"
   let lines := rows.filter (fun r => !r.isEmpty)
+  if let ("bound" :: _) :: _ := lines then return ← Elementary.run lines
   if let ("symbolic" :: args) :: data := lines then return ← Symbolic.run args data
   if let ("discover" :: args) :: data := lines then
     return ← discover ("discover" :: args) data

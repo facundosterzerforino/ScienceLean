@@ -8,7 +8,7 @@ Baseline: 87da124 on main. Existing `sh verify.sh` plus `python -E -B benchmark/
 - [x] Propagate input and parent uncertainty through the network, including signed products, division crossing zero and shared dependencies; distinguish conservative enclosures from confidence intervals.
 - [x] Add reproducible statistical comparison and overfit diagnostics with separate training, selection and untouched test data. Require equal observation sets and document assumptions.
 - [x] Extend symbolic search beyond two operators with explicit cost/evaluation limits and canonicalization; bound duplicate growth and disclose truncation.
-- [ ] Support roots, exp, log and trig with domain and dimension checks, validated error bounds, and a visible separation from exact results. No unverified approximation in formal claims.
+- [x] Support standalone point enclosures for roots, exp, log and trig with domain and dimension checks, validated error bounds, and a visible separation from exact results. No unverified approximation in formal claims.
 - [ ] Prove supported algebraic equivalences with explicit domain guards; include removable poles. Connect the fraction interpretation to executable semantics or leave that gap open.
 - [ ] Blind evaluation harness: freeze hypotheses before revealing independently held-out inputs/targets, audit leakage and report failures. Separate developer-controlled synthetic tests from a real independent evaluation.
 
@@ -42,4 +42,6 @@ Network enclosures: signed corner oracle, shared square, zero-crossing divisor, 
 
 Search: `deep.sci` fits a degree-five monomial, preserves tied costs, and checks a fifth standalone certificate. `sh verify.sh` passed (9/9), with 100 differential cases starting at 104729. Tests include stopping one attempt short and a fit outside a shallower grammar.
 
-Next: add explicit domain-checked enclosures for elementary functions, separated from exact model certificates.
+Elementary point enclosures: `sh verify.sh` passed, as did 505 grid comparisons in `python -E -B benchmark/elementary.py`, two deliberate corruptions rejected, and 100 arithmetic differential cases. This covers the isolated `bound` DSL only. Approximate terms in symbolic discovery and formal analytic proofs remain open.
+
+Next: guarded equivalences with preserved poles, then a separate blind evaluation harness.
