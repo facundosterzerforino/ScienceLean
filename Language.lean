@@ -222,7 +222,7 @@ def scoreStudy (text : String) : Except String (List String) := do
   let (validation,testing) := held.partition (fun r => r.head? == some "select")
   if validation.isEmpty || testing.isEmpty || validation.length > 32 || testing.length > 32 then
     throw "expected 1 to 32 rows per split"
-  let terms := s.solve
+  let terms ← s.solve
   if terms.isEmpty then return ["no compatible expression"]
   let parseRows := fun (rs : List (List String)) => rs.mapM (fun row =>
     Symbolic.point s.vars (row.drop 1) s.unit)
@@ -265,7 +265,7 @@ def planExperiments (text : String) : Except String (List String) := do
   for xs in settings do
     if seen.contains (xs.map Q.n) then throw "duplicate or fitted setting"
     seen := (xs.map Q.n) :: seen
-  let terms := s.solve
+  let terms ← s.solve
   let n := terms.length
   if n == 0 then return ["no compatible expression"]
   if n == 1 then return ["only one minimum-cost candidate"]
@@ -295,7 +295,7 @@ private def memoryStudy (text : String) : Except String (String × Symbolic.Stud
   return (scope,← Symbolic.parse args data)
 
 private def certify (scope : String) (s : Symbolic.Study) : Except String (String × Symbolic.Term) := do
-  let [t] := s.solve | throw "memory requires exactly one minimum-cost candidate"
+  let [t] ← s.solve | throw "memory requires exactly one minimum-cost candidate"
   let some h := s.holdout | throw "memory requires a holdout"
   unless Symbolic.matchesRow t s.err h do throw "memory holdout conflict or undefined"
   return (s!"memory-v1 {scope} {s.target} {s.unit} := {t.text}",t)

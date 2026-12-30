@@ -218,7 +218,13 @@ holdout: predicted 21/2 m²; compatible
 
 Use 1–4 `var` declarations before the data. Each row follows that order; values inherit units from the declarations. Use 2–32 fit rows and at most one optional holdout. All input tuples must be distinct. The output error is a nonnegative absolute bound. Run outside draft review.
 
-`ops` bounds the expression tree at 0, 1 or 2 binary operations (`+ - * /`); variables can repeat. Incompatible units or division by zero reject a term on training data. A dimensionless multiplier is optional in addition to that budget. Intersect the feasible coefficient intervals from all rows, choosing 1 if possible, otherwise the midpoint. Score one point per binary operation and one for a non-unit multiplier. Return every minimum-cost fit. Commutative swaps are suppressed, not all algebraic equivalents.
+By default, `ops` bounds the expression tree at 0, 1 or 2 binary operations (`+ - * /`); variables can repeat. Incompatible units or division by zero reject a term on training data. A dimensionless multiplier is optional in addition to that budget. Intersect the feasible coefficient intervals from all rows, choosing 1 if possible, otherwise the midpoint. Score one point per binary operation and one for a non-unit multiplier. Return every minimum-cost fit. Commutative swaps are suppressed, not all algebraic equivalents.
+
+Use `ops 3 limit N` or `ops 4 limit N` for deeper search. `N` is mandatory (1–50000). Each input or recalled leaf and each attempted operator on an ordered pair of retained subtrees consumes one attempt, including symmetry rejections. This bounds search work, not wall time, integer sizes, or the number of row checks. In this mode only, chains of exact sums and products are sorted by cost then text and right-associated. No cancellation, distribution, sample-based merging or approximate arithmetic is used. Scaling still costs one extra point beyond the operator limit.
+
+Entire layers are checked, including all potential ties with scaled terms from the preceding layer. The search can stop once all deeper candidates must cost more. If the budget runs out first, the command fails with `search truncated` rather than reporting a partial winner or a false absence. Consumers (including proof export) also reject this case. Lean callers of `Study.solve` must now handle `Except String`.
+
+`sh science.sh deep.sci` recovers `2*x^5` from three synthetic points in 2565 attempts and checks `x=4` separately. With 2564 attempts the search is inconclusive. With just three operations no expression in the smaller grammar fits.
 
 The optional holdout evaluates each frozen expression, never breaks ties and may be undefined. This is a bounded search, not evidence of a unique law. `Symbolic.selectedFits` proves selected terms pass the implemented fit check on every training row; it does not certify the parser, physical interpretation, completeness, or future predictions.
 

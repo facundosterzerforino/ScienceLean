@@ -59,6 +59,14 @@ structure Term where
   uses : List String := []
   recipe : Recipe := .external ""
 
+private def combineTerm (op : String) (a b : Term) : Term :=
+  let compute := fun (xs : List Q) => do
+    let x ← a.value xs
+    let y ← b.value xs
+    (combineQ op x y).toOption
+  ⟨s!"({a.text} {op} {b.text})", a.cost + b.cost + 1, compute,
+    (a.uses ++ b.uses).eraseDups, .binary op a.recipe b.recipe⟩
+
 private def pairs (left right : List Term) : List Term := Id.run do
   let mut acc := []
   for a in left do
@@ -66,13 +74,7 @@ private def pairs (left right : List Term) : List Term := Id.run do
       for op in ["+","-","*","/"] do
         if (op == "+" || op == "*") && (a.cost > b.cost ||
             (a.cost == b.cost && a.text > b.text)) then continue
-        let compute := fun (xs : List Q) => do
-          let x ← a.value xs
-          let y ← b.value xs
-          (combineQ op x y).toOption
-        let t : Term := ⟨s!"({a.text} {op} {b.text})", a.cost + b.cost + 1, compute,
-          (a.uses ++ b.uses).eraseDups, .binary op a.recipe b.recipe⟩
-        acc := t :: acc
+        acc := combineTerm op a b :: acc
   return acc.reverse
 
 private def enumerate (names : List String) (ops : Nat) (extra : List Term) : List Term := Id.run do
@@ -112,7 +114,7 @@ private def calibrate (err : Q) (rows : List Row) (t : Term) : Option Term := do
 
 def select (ts : List Term) (err : Q) (rows : List Row) : List Term :=
   let fits := (ts.filterMap (calibrate err rows)).filter fun t => rows.all (matchesRow t err)
-  let best := fits.foldl (fun n t => min n t.cost) 4
+  let best := fits.foldl (fun n t => min n t.cost) ((fits.head?.map Term.cost).getD 0)
   fits.filter (fun t => t.cost == best)
 
 /-- Every selected expression passes the executable check on each fit row.
@@ -139,12 +141,22 @@ structure Study where
   vars : List (String × String)
   train : List Row
   holdout : Option Row
+  limit : Option Nat := none
 
 def parse (args : List String) (data : List (List String)) : Except String Study := do
-  let [target,unit,"error",e,u,"ops",n] := args | throw "invalid symbolic header"
+  let target :: unit :: "error" :: e :: u :: "ops" :: n :: tail := args | throw "invalid symbolic header"
   let some ops := n.toNat? | throw "invalid operation count"
   let err ← quantity e u
-  if ops > 2 || err.n < 0 || unit != u then throw "invalid symbolic settings"
+  if err.n < 0 || unit != u then throw "invalid symbolic settings"
+  let limit ← match tail with
+    | [] => do
+      if ops > 2 then throw "deep search requires an explicit limit"
+      pure none
+    | ["limit",raw] => do
+      let some cap := raw.toNat? | throw "invalid search limit"
+      if ops < 3 || ops > 4 || cap == 0 || cap > 50000 then throw "expected ops 3..4 and limit 1..50000"
+      pure (some cap)
+    | _ => throw "invalid symbolic header"
   let mut vars : List (String × String) := []
   let mut train : List Row := []
   let mut holdout : Option Row := none
@@ -168,10 +180,58 @@ def parse (args : List String) (data : List (List String)) : Except String Study
   if train.length < 2 then throw "expected at least two fit rows"
   if let some h := holdout then
     if train.any (fun r => r.inputs.map Q.n == h.inputs.map Q.n) then throw "holdout overlaps training"
-  return ⟨target,unit,err,ops,vars,train,holdout⟩
+  return ⟨target,unit,err,ops,vars,train,holdout,limit⟩
 
-def Study.solve (s : Study) : List Term :=
-  select (enumerate (s.vars.map Prod.fst) s.ops []) s.err s.train
+-- For exact + and * store one right-associated chain of sorted factors.
+-- Do not cancel a quotient or identify expressions by their sampled values.
+private structure Piece where
+  term : Term
+  head : Option (String × Term) := none
+
+private def canonical (op : String) (a b : Piece) : Bool := Id.run do
+  if op != "+" && op != "*" then return true
+  if a.head.any (fun h => h.1 == op) then return false
+  let rhs := match b.head with
+    | some (tag,x) => if tag == op then x else b.term
+    | none => b.term
+  return a.term.cost < rhs.cost || (a.term.cost == rhs.cost && a.term.text <= rhs.text)
+
+-- Charge each leaf and each attempted operator, even if a symmetry rejects it.
+-- Finish a whole layer before exposing any winner: scaling can add one cost.
+private def Study.search (s : Study) (extra : List Term) : Except String (List Term × Nat) := do
+  let names := s.vars.map Prod.fst
+  let some cap := s.limit | return (select (enumerate names s.ops extra) s.err s.train,0)
+  let leaves := enumerate names 0 extra
+  let mut used := leaves.length
+  let exhausted := s!"search truncated at {cap} attempts; minimum not certified"
+  if used > cap then throw exhausted
+  let mut layers : Array (List Piece) := #[leaves.map fun t => ⟨t,none⟩]
+  let mut winners := select leaves s.err s.train
+  for k in [:s.ops] do
+    if winners.head?.any (fun t => t.cost <= k) then break
+    let mut layer : List Piece := []
+    for i in [:k+1] do
+      for a in layers[i]?.getD [] do
+        for b in layers[k-i]?.getD [] do
+          for op in ["+","-","*","/"] do
+            if used >= cap then throw exhausted
+            used := used + 1
+            unless canonical op a b do continue
+            let t := combineTerm op a.term b.term
+            layer := ⟨t,some (op,a.term)⟩ :: layer
+    let ordered := layer.reverse
+    layers := layers.push ordered
+    let next := select (ordered.map Piece.term) s.err s.train
+    match winners,next with
+    | [],_ => winners := next
+    | _,[] => pure ()
+    | x :: _, y :: _ =>
+      if y.cost < x.cost then winners := next
+      else if y.cost == x.cost then winners := winners ++ next
+  return (winners,used)
+
+def Study.solve (s : Study) : Except String (List Term) := do
+  return (← s.search []).1
 
 /-- Bind a frozen term by input name and unit, not by column position. -/
 private def Study.bindMemory (s source : Study) (t : Term) (scope : String) : Except String Term := do
@@ -192,13 +252,13 @@ def Study.withSources (s : Study) (sources : List (String × Study × Term)) :
   let leaves ← sources.mapM fun (scope,src,t) => s.bindMemory src t scope
   let labels := leaves.map Term.text
   if labels.eraseDups.length != labels.length then throw "duplicate memory output"
-  return select (enumerate (s.vars.map Prod.fst) s.ops leaves) s.err s.train
+  return (← s.search leaves).1
 
 def Study.withMemory (s source : Study) (t : Term) : Except String (List Term) :=
   s.withSources [(source.target,source,t)]
 
 def Study.report (s : Study) (winners : List Term) : List String := Id.run do
-  let ⟨target,unit,err,_,_,_,holdout⟩ := s
+  let ⟨target,unit,err,_,_,_,holdout,_⟩ := s
   let first :: _ := winners | return ["no compatible expression"]
   let mut report := [s!"minimum cost {first.cost}; {winners.length} candidate(s)"]
   for t in winners do
@@ -212,6 +272,9 @@ def Study.report (s : Study) (winners : List Term) : List String := Id.run do
 
 def run (args : List String) (data : List (List String)) : Except String (List String) := do
   let s ← parse args data
-  return s.report s.solve
+  let (winners,used) ← s.search []
+  let rows := s.report winners
+  let some cap := s.limit | return rows
+  return s!"search: {used}/{cap} attempts; ops <= {s.ops}" :: rows
 
 end ScienceLean.Language.Symbolic

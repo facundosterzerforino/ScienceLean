@@ -27,6 +27,11 @@ lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
 lean DiscoveryTests.lean
 lean SymbolicTests.lean
+lean DeepTests.lean
+test "$(lean --run Main.lean -- deep.sci)" = "search: 2565/50000 attempts; ops <= 4
+minimum cost 5; 1 candidate(s)
+y = 2 * (x * (x * (x * (x * x))))
+holdout: predicted 2048 1; compatible"
 lean PlanTests.lean
 lean ScoreTests.lean
 test "$(lean --run Main.lean -- score scoring.sci)" = "selection n=2; MSE in m^2
@@ -53,7 +58,8 @@ verify_certificate symbolic.sci Triangle
 verify_certificate examples/knowledge/speed.sci Speed
 verify_certificate examples/certificates/difference.sci Difference
 verify_certificate examples/certificates/mixed.sci Mixed
-for name in Triangle Speed Difference; do
+verify_certificate deep.sci Fifth
+for name in Triangle Speed Difference Fifth; do
   grep -q 'scale_num' "$work/$name.audit"
   grep -q 'scale_den' "$work/$name.audit"
 done
@@ -65,7 +71,7 @@ for mutation in holdout scale; do
   grep -q 'error:' "$work/log"
   grep -q "${mutation}_.*sorryAx" "$work/log"
 done
-printf '%s\n' 'Four standalone certificates checked; two invalid proofs rejected.'
+printf '%s\n' 'Five standalone certificates checked; two invalid proofs rejected.'
 test "$(lean --run Main.lean -- network examples/knowledge/work.sci examples/knowledge/power.sci examples/knowledge/force.sci examples/knowledge/speed.sci examples/knowledge/conflict.sci examples/knowledge/enclosure.sci)" = "Force: force = (accel * mass) N; uses [-]; conflict
 Speed: speed = (distance / time) m/s; uses [-]; supported
 Power: power = (@force * @speed) W; uses [Force, Speed]; review: Force
