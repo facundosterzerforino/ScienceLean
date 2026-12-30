@@ -3,8 +3,17 @@ open ScienceLean.Language
 
 def main (args : List String) : IO Unit := do
   if args == ["--version"] then return ← IO.println "ScienceLean 1.0.0"
-  if args == ["--help"] then return ← IO.println "Usage: sh science.sh MODEL.sci | review SOURCE DRAFT | score MODEL | plan MODEL | prove MODEL | remember SOURCE | reuse MEMORY MODEL | network FILE ..."
+  if args == ["--help"] then return ← IO.println "Usage: sh science.sh MODEL.sci | review SOURCE DRAFT | freeze TRAIN | predict FROZEN INPUTS | judge FROZEN INPUTS PREDICTIONS KEY | score MODEL | plan MODEL | prove MODEL | remember SOURCE | reuse MEMORY MODEL | network FILE ..."
   let result ← match args with
+    | ["freeze",file] => pure ((Blind.freeze (← IO.FS.readFile file)).map (fun s => [s]))
+    | ["predict",archive,queries] =>
+      pure ((Blind.predict (← IO.FS.readFile archive) (← IO.FS.readFile queries)).map (fun s => [s]))
+    | ["judge",archive,queries,printed,key] => do
+      let prepared := Blind.prepare (← IO.FS.readFile archive) (← IO.FS.readFile queries)
+        (← IO.FS.readFile printed)
+      match prepared with
+      | .error e => pure (.error e)
+      | .ok score => pure (score (← IO.FS.readFile key))
     | ["score",file] => pure (scoreStudy (← IO.FS.readFile file))
     | ["plan",file] => pure (planExperiments (← IO.FS.readFile file))
     | "network" :: files => pure (knowledge (← files.mapM (fun (path : String) => IO.FS.readFile (System.FilePath.mk path))))

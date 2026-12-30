@@ -1,0 +1,4 @@
+target speed m/s
+C 0
+B 4
+A 3

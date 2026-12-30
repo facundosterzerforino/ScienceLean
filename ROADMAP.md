@@ -9,8 +9,8 @@ Baseline: 87da124 on main. Existing `sh verify.sh` plus `python -E -B benchmark/
 - [x] Add reproducible statistical comparison and overfit diagnostics with separate training, selection and untouched test data. Require equal observation sets and document assumptions.
 - [x] Extend symbolic search beyond two operators with explicit cost/evaluation limits and canonicalization; bound duplicate growth and disclose truncation.
 - [x] Support standalone point enclosures for roots, exp, log and trig with domain and dimension checks, validated error bounds, and a visible separation from exact results. No unverified approximation in formal claims.
-- [ ] Prove supported algebraic equivalences with explicit domain guards; include removable poles. Connect the fraction interpretation to executable semantics or leave that gap open.
-- [ ] Blind evaluation harness: freeze hypotheses before revealing independently held-out inputs/targets, audit leakage and report failures. Separate developer-controlled synthetic tests from a real independent evaluation.
+- [x] Prove cancellation and quotient equivalences in integer-fraction semantics with explicit domain guards; include removable poles. Connect the fraction interpretation to executable semantics or leave that gap open.
+- [x] Blind evaluation harness: freeze hypotheses before revealing independently held-out inputs/targets, audit leakage and report failures. Separate developer-controlled synthetic tests from a real independent evaluation.
 
 ## 3. Usable platform
 
@@ -44,4 +44,6 @@ Search: `deep.sci` fits a degree-five monomial, preserves tied costs, and checks
 
 Elementary point enclosures: `sh verify.sh` passed, as did 505 grid comparisons in `python -E -B benchmark/elementary.py`, two deliberate corruptions rejected, and 100 arithmetic differential cases. This covers the isolated `bound` DSL only. Approximate terms in symbolic discovery and formal analytic proofs remain open.
 
-Next: guarded equivalences with preserved poles, then a separate blind evaluation harness.
+Guarded fraction proofs and staged freeze/predict/judge checked by `sh verify.sh`. The fixture retains one conflict and one undefined case out of three. Training-only replay is not authentication or external validation. No equivalence theorem to Lean.Rat yet. The 100-model differential and 505-point elementary checks passed.
+
+Next: strict CSV ingestion with schema, unit and split validation. Keep blind training, query and key files separate.

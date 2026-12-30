@@ -326,6 +326,88 @@ def reuse (archive model : String) : Except String (List String) := do
     s!"{source.train.length} fit, 1 holdout; error {source.err.n} {source.unit}"
   return info :: study.report winners
 
+namespace Blind
+
+private def fit (text : String) : Except String (String × Symbolic.Study × Symbolic.Term) := do
+  let (scope,s) ← memoryStudy text
+  if s.holdout.isSome then throw "freeze requires training data only"
+  let [t] ← s.solve | throw "freeze requires exactly one minimum-cost candidate"
+  return (s!"blind-v1 {scope} {s.target} {s.unit} := {t.text}",s,t)
+
+def freeze (text : String) : Except String String := do
+  let (label,_,_) ← fit text
+  return label ++ "\n" ++ text.trim
+
+private structure Forecast where
+  id : String
+  line : String
+  value : Option Lean.Rat
+
+private def rows (text : String) := ((text.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
+
+private def forecast (archive queries : String) : Except String (Symbolic.Study × List Forecast) := do
+  let label :: source := archive.splitOn "\n" | throw "empty freeze"
+  let (expected,s,t) ← fit (String.intercalate "\n" source)
+  if label.trim != expected then throw "frozen formula differs from training replay"
+  let ("inputs" :: schema) :: data := rows queries | throw "expected inputs header"
+  if schema != s.vars.bind (fun (k,u) => [k,u]) then throw "input schema mismatch"
+  if data.isEmpty || data.length > 64 then throw "expected 1 to 64 queries"
+  let mut seen := s.train.map (fun r => r.inputs.map Q.n)
+  let mut result : List Forecast := []
+  for row in data do
+    let id :: fields := row | throw "missing id"
+    unless id.toList.all (fun c => c.isAlphanum || c == '_') do throw "invalid id"
+    if result.any (fun r => r.id == id) then throw "duplicate query id"
+    if fields.length != s.vars.length then throw "expected inputs only"
+    let xs ← (fields.zip s.vars).mapM fun (x,_,u) => quantity x u
+    let key := xs.map Q.n
+    if seen.contains key then throw "repeated or training input"
+    seen := key :: seen
+    let value := (t.value xs).map Q.n
+    let out := (value.map toString).getD "undefined"
+    result := ⟨id,String.intercalate " " row ++ " -> " ++ out,value⟩ :: result
+  return (s,result.reverse)
+
+private def render (fs : List Forecast) := String.intercalate "\n" (fs.map Forecast.line)
+
+def predict (archive queries : String) : Except String String := do
+  return render (← forecast archive queries).2
+
+private def compareKey (s : Symbolic.Study) (fs : List Forecast) (key : String) :
+    Except String (List String) := do
+  let ["target",name,u] :: data := rows key | throw "expected target header"
+  if name != s.target || u != s.unit then throw "target schema mismatch"
+  if data.length != fs.length then throw "incomplete or extra key rows"
+  let mut observations : List (String × Lean.Rat) := []
+  for row in data do
+    let [id,v] := row | throw "expected id and observation"
+    if (observations.lookup id).isSome then throw "duplicate key id"
+    observations := (id,(← quantity v u).n) :: observations
+  let mut ok := 0
+  let mut bad := 0
+  let mut report := []
+  for f in fs do
+    let some y := observations.lookup f.id | throw s!"missing key: {f.id}"
+    let some pred := f.value | do
+      report := s!"{f.id}: undefined" :: report
+      continue
+    if y-s.err.n <= pred && pred <= y+s.err.n then
+      ok := ok + 1
+      report := s!"{f.id}: compatible" :: report
+    else
+      bad := bad + 1
+      report := s!"{f.id}: conflict" :: report
+  return report.reverse ++ [s!"total {fs.length}; compatible {ok}; conflicts {bad}; undefined {fs.length-ok-bad}; no refit"]
+
+-- The CLI must complete this step before opening the answer file.
+def prepare (archive queries predictions : String) :
+    Except String (String → Except String (List String)) := do
+  let (s,fs) ← forecast archive queries
+  if (predictions.replace "\r\n" "\n").trim != render fs then throw "prediction replay mismatch"
+  return compareKey s fs
+
+end Blind
+
 namespace Certificate
 
 private def literal (x : Lean.Rat) := s!"(mkRat ({x.num}) {x.den})"

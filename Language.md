@@ -305,3 +305,24 @@ Run `sh science.sh elementary.sci`. A separate study accepts 1–64 rows like `b
 * `log`: natural logarithm on [1/2,2], dimensionless. For z=(x-1)/(x+1), use twice the sum of odd powers divided by their exponents through degree 23. Since |z| <= 1/3, the remaining absolute sum is at most 2|z|^25/(25(1-z²)).
 
 These point enclosures are not exact symbolic operators, cannot be used as such by `prove` or memory, and do not constitute formal real-analysis proofs. `python -E -B benchmark/elementary.py` checks containment and width against 80-digit Decimal calculations on a fixed grid, including signs and endpoints. This is internal numerical testing, not independent scientific validation.
+
+## Guarded fraction rewrites
+
+`Guarded.lean` interprets arithmetic `Recipe` trees as optional uncancelled integer fractions. Nonzero input denominators are required; zero divisors and unsupported subtrees yield no value. `cancelFactor` proves `(x*y)/y` agrees with `x` for defined operands with valid denominators and nonzero y. `divideQuotient` proves `x/(y/z)` agrees with `(x*z)/y` under the additional nonzero-z condition. `innerPole` shows why: for z=0 and y nonzero, the first side is undefined while the second has value zero. The tests audit all three proofs. This is not a proof of agreement with `Lean.Rat`, a unit checker, or permission to simplify a fitted model unconditionally.
+
+## Staged blind protocol (experimental)
+
+Run each step only after retaining the previous artifact. This synthetic example includes a deliberate conflict and undefined point.
+
+```sh
+b=benchmark/blind
+sh science.sh freeze "$b/train.sci" > model.frozen
+sh science.sh predict model.frozen "$b/queries.txt" > predictions.txt
+sh science.sh judge model.frozen "$b/queries.txt" predictions.txt "$b/answers.txt"
+```
+
+1. Freeze a symbolic training study without holdout, selection or test rows. Ambiguity, no fit or exhaustion stops the run. Keep these failures in the overall trial count. A custodian must retain the training data, frozen record and code revision before releasing inputs.
+2. Supply `inputs NAME UNIT ...` in training order, then 1–64 rows of `ID INPUT ...`. IDs use alphanumerics and underscores. Query tuples must be distinct and absent from training, including equivalent decimal spellings. Preserve all predictions, including `undefined`, before releasing targets.
+3. The judge recomputes the unique expression from training alone and compares the ordered predictions before opening the key. The key uses `target NAME UNIT` and one `ID OBSERVATION` per query, in any order. Compatibility uses the original inclusive tolerance. The example reports `total 3; compatible 1; conflicts 1; undefined 1; no refit`.
+
+Replay checks consistency, not artifact authenticity, chronology or who saw the key. Keep original files separately with an independent custodian. The repository includes all three example files, so this is an internal protocol test, not a blind research result.

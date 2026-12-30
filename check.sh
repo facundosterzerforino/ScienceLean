@@ -26,8 +26,28 @@ lean -o $work/Elementary.olean Elementary.lean
 lean -o $work/Symbolic.olean Symbolic.lean
 lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
+lean BlindTests.lean
+blind=benchmark/blind
+lean --run Main.lean -- freeze "$blind/train.sci" > "$work/frozen"
+lean --run Main.lean -- predict "$work/frozen" "$blind/queries.txt" > "$work/predictions"
+test "$(cat "$work/predictions")" = "A 9 3 -> 3
+B 7 2 -> 7/2
+C 4 0 -> undefined"
+test "$(lean --run Main.lean -- judge "$work/frozen" "$blind/queries.txt" "$work/predictions" "$blind/answers.txt")" = "A: compatible
+B: conflict
+C: undefined
+total 3; compatible 1; conflicts 1; undefined 1; no refit"
+# If the key were opened prematurely this would instead report a missing file.
+if lean --run Main.lean -- judge "$work/frozen" "$blind/queries.txt" "$work/frozen" "$work/absent" > "$work/blind.err" 2>&1; then exit 1; fi
+grep -Fq 'prediction replay mismatch' "$work/blind.err"
 lean DiscoveryTests.lean
 lean SymbolicTests.lean
+lean -o "$work/Guarded.olean" Guarded.lean
+lean GuardedTests.lean > "$work/guards.audit" || { cat "$work/guards.audit"; exit 1; }
+for lemma in cancelFactor divideQuotient innerPole; do
+  grep -Fq "Guarded.$lemma'" "$work/guards.audit"
+done
+if grep -Eq 'sorryAx|ofReduceBool' "$work/guards.audit"; then exit 1; fi
 lean DeepTests.lean
 lean ElementaryTests.lean
 test "$(lean --run Main.lean -- elementary.sci)" = "sqrt: enclosure [1414213562,1414213563] * 1e-9 m

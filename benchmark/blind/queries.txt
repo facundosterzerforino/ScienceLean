@@ -1,0 +1,4 @@
+inputs distance m time s
+A 9 3
+B 7 2
+C 4 0
