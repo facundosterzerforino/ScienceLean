@@ -74,3 +74,21 @@ def borderline := (waldStudy.replace "df 2" "df 1").replace "0.024" "0.050"
   (fun ls => ls.contains "Trial/test: Wald 5.093 df=1 p=0.049999; threshold consistent")
 #guard (exactPaper (waldStudy.replace "0.024" "0.0240000")).toOption.isNone
 #guard (exactPaper (waldStudy.replace "5.093" "5.09e0")).toOption.isNone
+-- Table-free path: center and rounding band are distinct.
+#guard (seriesPaper waldStudy false).toOption.any (fun ls => ls.any (fun l =>
+  (l.splitOn "point p=[0.078355,0.078356]").length == 2 &&
+  (l.splitOn "threshold conflict; printed p disjoint").length == 2))
+#guard (seriesPaper (waldStudy.replace "0.024" "0.078") false).toOption.any
+  (fun ls => ls.any (fun l => (l.splitOn "threshold consistent; printed p overlaps").length == 2))
+#guard (seriesPaper (waldStudy.replace "0.024" "0.900") false).toOption.any
+  (fun ls => ls.any (fun l => (l.splitOn "threshold consistent; printed p disjoint").length == 2))
+#guard (seriesPaper borderline false).toOption.any
+  (fun ls => ls.any (fun l => (l.splitOn "threshold unresolved").length == 2))
+#guard (seriesPaper (waldStudy.replace "5.093" "5.991") false).toOption.any
+  (fun ls => ls.any (fun l => (l.splitOn "threshold unresolved").length == 2))
+#guard (seriesPaper (waldStudy.replace "5.093" "41.000") false).toOption.isNone
+#guard (seriesPaper (waldStudy.replace "df 2" "df 0") false).toOption.isNone
+#guard (seriesPaper (waldStudy.replace "0.05" "0.01") false).toOption.isSome
+#guard (seriesPaper waldStudy true).toOption.any (fun ls =>
+  ls.all (fun s => (s.splitOn "cuts").length == 1 && (s.splitOn "tailApprox").length == 1) &&
+  ls.any (fun s => (s.splitOn "Certified 5093000 0 2 78355 78356").length == 2))

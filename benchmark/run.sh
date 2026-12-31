@@ -13,6 +13,7 @@ lean -o "$work/Quantities.olean" Quantities.lean
 lean -o "$work/Elementary.olean" Elementary.lean
 lean -o "$work/Symbolic.olean" Symbolic.lean
 lean -o "$work/PaperStats.olean" PaperStats.lean
+lean -o "$work/ChiSquare.olean" ChiSquare.lean
 lean -o "$work/Paper.olean" Paper.lean
 lean -o "$work/Language.olean" Language.lean
 for path in benchmark/cases/*.sci; do

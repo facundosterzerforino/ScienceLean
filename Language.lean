@@ -647,6 +647,12 @@ def exactPaper (text : String) : Except String (List String) := do
     | throw "expected significance study"
   Paper.exactReport args data
 
+def seriesPaper (text : String) (evidence : Bool) : Except String (List String) := do
+  let rows := ((text.splitOn "\n").map tokens).filter (fun r => !r.isEmpty)
+  let ["science",_,"where"] :: ("significance_threshold" :: args) :: data := rows
+    | throw "expected significance study"
+  Paper.seriesAudit args data evidence
+
 def run (text : String) : Except String (List String) := do
   let header :: rows := (text.splitOn "\n").map tokens | throw "empty"
   let ["science",_,"where"] := header | throw "expected science NAME where"

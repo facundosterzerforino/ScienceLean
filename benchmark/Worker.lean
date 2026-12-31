@@ -9,7 +9,10 @@ def main : IO Unit := do
   repeat
     let row ← source.getLine
     if row.isEmpty then break
-    let result := ScienceLean.Language.run (row.trim.replace "|" "\n")
+    let study := row.trim.replace "|" "\n"
+    let result := if study.startsWith "series:" then
+        ScienceLean.Language.seriesPaper (study.drop 7) false
+      else ScienceLean.Language.run study
     match result with
     | .error e => dest.putStrLn ("ERROR " ++ e)
     | .ok report => dest.putStrLn (String.intercalate "|" report)

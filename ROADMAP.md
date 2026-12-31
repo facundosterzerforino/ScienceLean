@@ -51,7 +51,8 @@ Guarded fraction proofs and staged freeze/predict/judge checked by `sh verify.sh
 Track [theorems, assumptions and gaps](FORMAL.md) per operation. A passing benchmark is not a proof. Before promoting a scientific result to verified status, require a semantic specification, a checked link to the actual executable operation and explicit assumptions. Keep estimates separate. Do not count one checked instance as a general theorem.
 
 - [x] General count, majority, rounding, interval membership, strict Wald threshold separation, and successful square-root bracket guarantees. Check equivalence of four exported arithmetic helpers to their runtime definitions.
-- [ ] Certified probability enclosures and reference cutoffs; remove dependence on unverified distributions for statistical claims.
+- [x] [Table-free rational series enclosures](CHISQUARE.md) for Wald rows, checked point and rounding band.
+- [ ] Prove that the series cut equals the normalized chi-square integral. Derive reference quantiles and formalize further test families.
 - [ ] Prove parsing, units, evaluator, interval propagation, inference, selection and end-to-end report correspondence. Track partial and total correctness separately.
 
 ## Paper verification first

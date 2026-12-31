@@ -12,6 +12,7 @@ lean -o "$work/Conservation.olean" Conservation.lean
 lean -o "$work/Bounds.olean" Bounds.lean
 lean -o "$work/Laws.olean" Laws.lean
 lean -o "$work/PaperStats.olean" PaperStats.lean
+lean -o "$work/ChiSquare.olean" ChiSquare.lean
 lean -o "$work/ScienceLib.olean" ScienceLib.lean
 lean GreekTests.lean
 lean LawsTests.lean
@@ -28,7 +29,28 @@ lean -o $work/Symbolic.olean Symbolic.lean
 lean -o "$work/Paper.olean" Paper.lean
 lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
+lean ChiSquareTests.lean > "$work/chi.log" || { cat "$work/chi.log" >&2; exit 1; }
+for lemma in seriesBracket boxSound certifySound encloseSound positiveDen tailCutSound certified sideSound; do
+  grep -Fxq "'ScienceLib.ChiSquare.$lemma' depends on axioms: [propext, Quot.sound]" "$work/chi.log" || { cat "$work/chi.log" >&2; exit 1; }
+done
 lean PaperTests.lean
+sh science.sh audit --series examples/audit/Bustabad.sci > "$work/series.log"
+grep -Fxq 'T6_Wald: printed significant 7/7; series significant 3, not significant 4, unresolved 0' "$work/series.log"
+test "$(grep -c 'threshold conflict; printed p disjoint' "$work/series.log")" -eq 4
+grep -Fq 'point p=[0.078355,0.078356]; band p=[0.077874,0.078836]' "$work/series.log"
+grep -Fq '42 checks; 14 series enclosures' "$work/series.log"
+sh science.sh prove --series examples/audit/Bustabad.sci > "$work/Tails.lean"
+if grep -Eq 'critical95|tailApprox|def cuts|^import (Paper|ChiSquare)' "$work/Tails.lean"; then exit 1; fi
+LEAN_PATH= lean "$work/Tails.lean" > "$work/tails.ok"
+# A value from the published table is not a valid mathematical witness.
+awk '/^theorem check_/ {sub("5093000 0 2 78355 78356", "5093000 0 2 23500 24500")} {print}' "$work/Tails.lean" > "$work/BadTail.lean"
+bad=$(awk '/^theorem check_.*5093000 0 2 23500 24500/ {print $2}' "$work/BadTail.lean")
+test -n "$bad"
+if LEAN_PATH= lean "$work/BadTail.lean" > "$work/tails.bad" 2>&1; then exit 1; fi
+grep -q 'error:' "$work/tails.bad"
+grep -q "SeriesEvidence.$bad'.*sorryAx" "$work/tails.bad"
+grep -q "SeriesEvidence.check_42'.*does not depend on any axioms" "$work/tails.bad"
+printf '%s\n' 'Series certificate and altered-tail rejection passed.'
 # Do not silently accept a new axiom, an admitted proof or a native decision.
 lean FormalTests.lean > "$work/formal.log" || { cat "$work/formal.log" >&2; exit 1; }
 for lemma in countPartition countSpec countMonotone majoritySpec includesOneSpec excludesOneSpec halfWidthSound tallyPartition aboveSound pSideSound waldSound rootSound floorSound ceilSound outwardSound digitsSound parseDecimalSound parseProbabilitySound decimalAccepted probabilityAccepted printedCovers printedWaldSound; do

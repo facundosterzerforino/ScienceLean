@@ -35,6 +35,8 @@ Expected summary: `x: n=2 weighted mean=9/5 m; chi-square=13/4`.
 
 ## Paper audits: reported significance and Wald decisions
 
+For table-free upper-tail enclosures, use `sh science.sh audit --series examples/audit/Bustabad.sci`. `sh science.sh prove --series PAPER.sci` exports the standalone proof. Requires df 1–10 and an input rounding band within [0,40], with lower endpoint clipped at zero; alpha may be any supported decimal strictly between zero and one. See [series semantics and limits](CHISQUARE.md). The 0.05 restriction below applies only to the original table modes.
+
 For arithmetic without any floating-point diagnostics, run:
 
 ```sh

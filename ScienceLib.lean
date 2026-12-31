@@ -1,6 +1,7 @@
 import Kinematics
 import Statistics
 import PaperStats
+import ChiSquare
 import Conservation
 import Bounds
 import Laws

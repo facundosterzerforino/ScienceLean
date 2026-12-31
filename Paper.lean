@@ -1,3 +1,4 @@
+import ChiSquare
 import PaperStats
 namespace ScienceLean.Language.Paper
 open ScienceLib.PaperStats
@@ -25,6 +26,7 @@ private structure Table where
   claim : Option String := none
   details : List String := []
   facts : List String := []
+  bands : List (Nat × Nat) := []
   tests : List (Nat × Nat × Nat) := []
 
 private structure Report where
@@ -44,6 +46,13 @@ private def conclude (alpha : Nat) (t : Table) (r : Report) : Except String Repo
     let rows := String.intercalate "," (tests.map fun (w,h,c) => s!"({w},{h},{c})")
     fact := fact ++ s!" ∧ totals [{rows}] = ({up},{low},{undecided}) ∧ {up}+{low}+{undecided} = {total}"
     summary := s!"{t.name}: reported significant {n}/{total}; Wald above {up}, below {low}, unresolved {undecided}"
+  if !t.bands.isEmpty then
+    let bands := t.bands.reverse
+    let sides := bands.map fun (l,u) => ScienceLib.ChiSquare.sideP l u alpha
+    let (yes,no,unknown) := tally sides
+    let rows := String.intercalate "," (bands.map fun (l,u) => s!"({l},{u})")
+    fact := fact ++ s!" ∧ seriesTotals {alpha} [{rows}] = ({yes},{no},{unknown}) ∧ {yes}+{no}+{unknown} = {total}"
+    summary := s!"{t.name}: printed significant {n}/{total}; series significant {yes}, not significant {no}, unresolved {unknown}"
   if let some c := t.claim then
     let (ok,prop) ← if c == "majority" then
         pure (majority n total,s!"2 * {n} > {total}")
@@ -130,7 +139,43 @@ private def wald (diagnostics : Bool) (t : Table) (alpha : Nat) (a id stat dfRaw
     tests := (w,h,cut) :: t.tests
     facts := updated.facts ++ [fact] }
 
-private def parse (diagnostics : Bool) (args : List String) (data : List (List String)) : Except String Report := do
+private def six (x : Nat) : String :=
+  if x == scale then "1.000000" else "0." ++ (toString (scale+x)).drop 1
+
+-- Only normalized naturals reach the code generator. Recheck both the
+-- point and full band; a claim about a point never licenses a band decision.
+private def seriesRow (t : Table) (alpha : Nat) (a id stat dfRaw raw : String)
+    (rest : List String) : Except String Table := do
+  unless rest == [] || rest == ["significant"] do throw "invalid Wald suffix"
+  let updated ← record t alpha a id raw rest
+  let ⟨w,h⟩ ← decimal stat
+  let ⟨p,r⟩ ← probability raw
+  let df ← natural dfRaw
+  if df == 0 || df > 10 then throw "Wald requires df 1..10"
+  let some (pl,pu) := ScienceLib.ChiSquare.enclose w 0 df | throw "series requires Wald in [0,40]"
+  let some (l,u) := ScienceLib.ChiSquare.enclose w h df | throw "Wald rounding band exceeds series domain"
+  let side := ScienceLib.ChiSquare.sideP l u alpha
+  let decision := match side, pSide p r alpha with
+    | some x, some y => if x == y then "consistent" else "conflict"
+    | _, _ => "unresolved"
+  let separated := p+r < l || u+r < p
+  let relation := if separated then "disjoint" else "overlaps"
+  let line := s!"{t.name}/{id}: Wald {stat} df={df} p={raw}; point p=[{six pl},{six pu}]; " ++
+    s!"band p=[{six l},{six u}]; threshold {decision}; printed p {relation}"
+  let range := s!"{p}+{r} < {l} ∨ {u}+{r} < {p}"
+  let exact := if separated then range else s!"¬ ({range})"
+  let answer := if decision == "unresolved" then "none" else if decision == "conflict" then "some false" else "some true"
+  let hit := match side with
+    | some true => "some true"
+    | some false => "some false"
+    | none => "none"
+  let fact := s!"compareP {l} {u} {p} {r} {alpha} = {answer} ∧ sideP {l} {u} {alpha} = {hit} ∧ ({exact})"
+  return { updated with
+    details := updated.details ++ [line]
+    bands := (l,u) :: t.bands
+    facts := updated.facts ++ [s!"Certified {w} 0 {df} {pl} {pu}", s!"Certified {w} {h} {df} {l} {u}", fact] }
+
+private def parse (diagnostics useSeries : Bool) (args : List String) (data : List (List String)) : Except String Report := do
   let [a] := args | throw "expected significance_threshold ALPHA"
   let alpha := (← probability a).ticks
   if alpha == 0 || alpha == scale then throw "alpha must be strictly between zero and one"
@@ -150,10 +195,11 @@ private def parse (diagnostics : Bool) (args : List String) (data : List (List S
       if current.claim.isSome then throw "claim must close table"
       match row with
       | "wald" :: id :: stat :: "df" :: d :: "p" :: s :: tail =>
-        if current.tests.length != current.ps.length then throw "mixed table types"
-        current ← wald diagnostics current alpha a id stat d s tail
+        if current.tests.length + current.bands.length != current.ps.length then throw "mixed table types"
+        if useSeries then current ← seriesRow current alpha a id stat d s tail
+        else current ← wald diagnostics current alpha a id stat d s tail
       | "p" :: id :: s :: tail =>
-        unless current.tests.isEmpty do throw "mixed table types"
+        unless current.tests.isEmpty && current.bands.isEmpty do throw "mixed table types"
         current ← record current alpha a id s tail
       | ["claim","majority"] => current := {current with claim := some "majority"}
       | ["claim","significant_models","=",c] =>
@@ -163,14 +209,33 @@ private def parse (diagnostics : Bool) (args : List String) (data : List (List S
   conclude alpha current report
 
 def run (args : List String) (data : List (List String)) : Except String (List String) := do
-  return (← parse true args data).lines
+  return (← parse true false args data).lines
 
 def exactReport (args : List String) (data : List (List String)) : Except String (List String) := do
-  return (← parse false args data).lines
+  return (← parse false false args data).lines
+
+-- The shell prepends ChiSquare.lean so that the exported proof is standalone.
+def seriesAudit (args : List String) (data : List (List String)) (evidence : Bool) : Except String (List String) := do
+  let r ← parse false true args data
+  if !evidence then return r.lines
+  let header := ["namespace SeriesEvidence", "open ScienceLib.ChiSquare",
+    "set_option maxRecDepth 4096", "set_option maxHeartbeats 1600000",
+    "def hits (a : Nat) (xs : List Nat) := (xs.filter (fun p => decide (p ≤ a))).length",
+    "def compareP (l u p r a : Nat) : Option Bool := do",
+    "  let s ← sideP l u a",
+    "  let t ← (if p+r ≤ a then some true else if a+r < p then some false else none)",
+    "  return s == t",
+    "def seriesTotals (a : Nat) (bs : List (Nat × Nat)) : Nat × Nat × Nat :=",
+    "  let xs := bs.map fun (l,u) => sideP l u a",
+    "  ((xs.filter (· == some true)).length,(xs.filter (· == some false)).length,(xs.filter (· == none)).length)"]
+  let proofs := r.facts.enum.map fun (i,prop) =>
+    let proof := if prop.startsWith "Certified " then "certified (by decide)" else "by decide"
+    s!"theorem check_{i+1} : {prop} := {proof}\n#print axioms check_{i+1}"
+  return header ++ proofs ++ ["end SeriesEvidence"]
 
 -- No input names or raw literals are emitted. Only integer facts, never floats.
 def emit (args : List String) (data : List (List String)) : Except String (List String) := do
-  let r ← parse false args data
+  let r ← parse false false args data
   let header := ["import Lean", "namespace AuditCertificate",
     "-- Millionths for inputs. External chi-square 95% cutoffs in thousandths, df 1..10.",
     "def cuts : List Nat := [3841,5991,7815,9488,11070,12592,14067,15507,16919,18307]",
