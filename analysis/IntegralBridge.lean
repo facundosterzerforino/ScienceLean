@@ -73,11 +73,11 @@ theorem pair_limit {d : ℕ} (hd : 0 < d) (x : Q) :
   simpa only [ratio, pairAt, num, den, val_mul, prodVal, sq, val_whole,
     Nat.cast_mul, Nat.cast_pow, Pi.div_def, Pi.mul_def, pow_two] using lim
 
-private theorem valLe {a b : Q} (hab : ScienceLib.ChiSquare.le a b) : val a ≤ val b := by
+theorem valLe {a b : Q} (hab : ScienceLib.ChiSquare.le a b) : val a ≤ val b := by
   rw [val, val, div_le_div_iff (by exact_mod_cast a.pos) (by exact_mod_cast b.pos)]
   exact_mod_cast hab
 
-private theorem cutVal {p : ℕ} (hp : p ≤ scale) : val (cut p) = (1 - (p:ℝ)/scale)^2 := by
+theorem cutVal {p : ℕ} (hp : p ≤ scale) : val (cut p) = (1 - (p:ℝ)/scale)^2 := by
   rw [cut, sq, val_mul, ← pow_two]
   unfold val
   simp only [Nat.cast_sub hp, sub_div, div_self (by norm_num [scale] : (scale:ℝ) ≠ 0)]
@@ -90,7 +90,7 @@ private theorem lowerMono {s a b : ℝ} (hs : 0 < s) (ha : 0 ≤ a) (hab : a ≤
     exact mul_nonneg (exp_pos _).le (rpow_nonneg ht.1.le _)
   · exact eventually_of_forall (fun _ h => ⟨h.1, h.2.trans hab⟩)
 
-private theorem cdfBounds {d : ℕ} (hd : 0 < d) (x : Q) : 0 ≤ cdf d x ∧ cdf d x ≤ 1 := by
+theorem cdfBounds {d : ℕ} (hd : 0 < d) (x : Q) : 0 ≤ cdf d x ∧ cdf d x ≤ 1 := by
   have hs : (0:ℝ) < d/2 := by positivity
   have hg := Gamma_pos_of_pos hs
   refine ⟨div_nonneg (lowerBound hs (zpos x)).1 hg.le, (div_le_one hg).mpr ?_⟩

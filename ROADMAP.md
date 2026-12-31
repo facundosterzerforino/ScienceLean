@@ -54,7 +54,8 @@ Track [theorems, assumptions and gaps](FORMAL.md) per operation. A passing bench
 - [x] [Table-free rational series enclosures](CHISQUARE.md) for Wald rows, checked point and rounding band.
 - [x] Prove that series enclosures bound the normalized chi-square integral over real rounding bands (`analysis/check.sh`).
 - [x] Prove the exact domain and tightest verifier-accepted interval for chi-square search; verify disjointness over real input bands.
-- [ ] Derive reference quantiles and formalize further test families.
+- [x] Invert the chi-square tail with certified brackets and prove the ten 5% cuts and their definite decisions against the real integral.
+- [ ] Formalize further test families and their quantiles.
 - [ ] Prove parsing, units, evaluator, interval propagation, inference, selection and end-to-end report correspondence. Track partial and total correctness separately.
 
 ## Paper verification first

@@ -8,7 +8,9 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export LEAN_PATH="$work:$LEAN_PATH"
 lean -DwarningAsError=true -o "$work/ChiSquare.olean" ChiSquare.lean
-for m in GammaBridge ArcBridge IntegralBridge; do
+lean -DwarningAsError=true -o "$work/Quantile.olean" Quantile.lean
+lean -DwarningAsError=true -o "$work/PaperStats.olean" PaperStats.lean
+for m in GammaBridge ArcBridge IntegralBridge QuantileBridge; do
   lean -DwarningAsError=true -o "$work/$m.olean" "analysis/$m.lean"
 done
 lean -DwarningAsError=true analysis/BridgeTests.lean > "$work/test" || { cat "$work/test" >&2; exit 1; }
@@ -17,6 +19,11 @@ for m in series_limit arc_limit pair_limit integral_enclosure real_band real_tot
   grep -Fxq "'ScienceLib.ChiSquare.Analysis.$m' $allowed" "$work/test"
 done
 grep -Fxq "'interaction' $allowed" "$work/test"
+lean -DwarningAsError=true analysis/QuantileTests.lean > "$work/cuts" || { cat "$work/cuts" >&2; exit 1; }
+for m in real_quantile real_critical survival_strict critical95_correct above95_real valLe cutVal cdfBounds; do
+  grep -Fxq "'ScienceLib.ChiSquare.Analysis.$m' $allowed" "$work/cuts" || { cat "$work/cuts" >&2; exit 1; }
+done
+printf '%s\n' 'PASS: unique real chi-square quantiles, all ten critical95 bands and definite decisions.'
 # Reuse the exact kernel of the generated evidence. Do not load its names twice.
 sh science.sh prove --series examples/audit/Bustabad.sci > "$work/Proof.lean"
 bytes=$(wc -c < ChiSquare.lean)

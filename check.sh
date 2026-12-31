@@ -13,6 +13,11 @@ lean -o "$work/Bounds.olean" Bounds.lean
 lean -o "$work/Laws.olean" Laws.lean
 lean -o "$work/PaperStats.olean" PaperStats.lean
 lean -o "$work/ChiSquare.olean" ChiSquare.lean
+lean -DwarningAsError=true -o "$work/Quantile.olean" Quantile.lean
+lean -DwarningAsError=true QuantileTests.lean > "$work/quantile.log" || { cat "$work/quantile.log" >&2; exit 1; }
+for lemma in quantileSound quantileDomain; do
+  grep -Fxq "'ScienceLib.ChiSquare.$lemma' depends on axioms: [propext, Quot.sound]" "$work/quantile.log" || { cat "$work/quantile.log" >&2; exit 1; }
+done
 lean -o "$work/ScienceLib.olean" ScienceLib.lean
 lean GreekTests.lean
 lean LawsTests.lean

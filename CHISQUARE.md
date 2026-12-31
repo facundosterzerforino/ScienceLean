@@ -35,6 +35,24 @@ The two searches use decreasing predicates, one on the tail and one on its compl
 
 `encloseTight` proves that if the function returns `[l,u]`, any other `[a,b]` accepted by `verify` for the same input satisfies `a ≤ l` and `u ≤ b`. This is optimality for the **fixed box, depth and millionth grid**. A different enclosure method may improve the result. In particular, totality does not require that a band settle a threshold decision.
 
+## Upper-tail quantiles and the 5% table
+
+`ScienceLib.ChiSquare.quantile d a` in `Quantile.lean` asks for the statistic at which the upper tail equals `a / 1000000`. This is a library API, not a new `.sci` command. Both output endpoints are statistic millionths. For example:
+
+```lean
+import Quantile
+open ScienceLib.ChiSquare
+#guard quantile 2 50000 == some (5991464,5991465)
+#guard quantile 2 10000 == some (9210340,9210341)
+#guard (quantile 10 1).isNone
+```
+
+`quantileDomain` characterizes when a result exists: df 1–10, `0 < a < 1000000`, and strict endpoint checks bracketing the target at 0 and 40. Failure to bracket is not a claim that no quantile exists outside the search range. The search uses at most 26 bisections. It compares the **unrounded** series bounds against the squared CDF target. If neither strict comparison succeeds at a midpoint, the current bracket is kept. A one-tick result is not guaranteed for every input. `quantileSound` proves that the returned bracket passes `checkCritical`, including both strict endpoint tests.
+
+In `analysis/QuantileBridge.lean`, `real_critical` and `real_quantile` show that the open interval contains the unique nonnegative real solution. The proof bounds the limit using the fixed rational box before applying the strict comparisons. Continuity gives existence; strict decrease of the integral tail gives uniqueness.
+
+`critical95_correct` checks all ten actual `PaperStats.critical95` entries against the integral at the edges of their half-thousandth rounding bands. `above95_real` then proves the meaning of every definite `above` decision at 5% for every real statistic in its band, even above 40. The 40 limit applies to the inverse search, not that comparison. The ordinary table CLI still looks up the values; the separate analysis check proves them. This does not validate a study's choice of test or df.
+
 ## Analytic bridge (optional mathlib verification)
 
 `analysis/GammaBridge.lean` interprets the runtime fractions in the reals. `series_error` gives a factorial remainder bound, and `series_limit` identifies the limit using the incomplete-gamma recurrence.[5][6] The proof uses mathlib's `Complex.partialGamma_add_one` transported to real integrals.[7] It handles the zero statistic and the exponential denominator separately.
