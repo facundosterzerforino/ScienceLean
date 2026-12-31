@@ -12,7 +12,7 @@
 
 A meter reads **118 J**. Your model predicts **120 J**. Do they agree? Give ScienceLean the tolerance and it will show its work.
 
-**Audit reported statistical claims:** `sh science.sh audit examples/audit/Bustabad.sci` checks a transcribed study and verifies the generated arithmetic certificate. [Scope and controls](Language.md#paper-audits-reported-significance-and-wald-decisions).
+**Audit reported statistical claims:** `sh science.sh audit --exact examples/audit/Bustabad.sci` skips numerical p estimates, checks a transcribed study and verifies the generated arithmetic certificate. [Scope and controls](Language.md#paper-audits-reported-significance-and-wald-decisions).
 
 ## 🐣 Try a model
 

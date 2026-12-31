@@ -29,6 +29,17 @@ lean -o "$work/Paper.olean" Paper.lean
 lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
 lean PaperTests.lean
+# Do not silently accept a new axiom, an admitted proof or a native decision.
+lean FormalTests.lean > "$work/formal.log" || { cat "$work/formal.log" >&2; exit 1; }
+for lemma in countPartition countSpec countMonotone majoritySpec includesOneSpec excludesOneSpec halfWidthSound tallyPartition aboveSound pSideSound waldSound rootSound floorSound ceilSound outwardSound; do
+  grep -Eq "[.]$lemma' (does not depend on any axioms|depends on axioms: \[(propext|Classical[.]choice|Quot[.]sound)(, (propext|Classical[.]choice|Quot[.]sound))*\])$" "$work/formal.log" || { cat "$work/formal.log" >&2; exit 1; }
+done
+printf '%s\n' 'Checked 15 general arithmetic and decision theorems.'
+sh science.sh audit --exact examples/audit/Bustabad.sci > "$work/exact.audit"
+grep -Fxq 'T6_Wald/triple: Wald 5.737 df=3 p=0.017; threshold conflict' "$work/exact.audit"
+grep -Fxq 'T3_XbaI_FtM_XX: significant 3/5; claimed 4; conflict' "$work/exact.audit"
+grep -Fxq 'Lean: 28 exact checks verified; no numerical estimates requested.' "$work/exact.audit"
+if grep -Eq 'approx|check df=|numeric mismatch' "$work/exact.audit"; then exit 1; fi
 test "$(sh science.sh audit examples/audit/Bustabad.sci)" = "T3_XbaI_FtM_XX/aditivo: marked significant; p=0.093 > 0.05; conflict
 T3_XbaI_FtM_XX/aditivo: OR 0.72; CI [0.50,1.06] includes 1
 T3_XbaI_FtM_XX: significant 3/5; claimed 4; conflict
@@ -49,6 +60,13 @@ if grep -q 'conflict' "$work/alt.log"; then exit 1; fi
 grep -Fq 'Wald above 7, below 0, unresolved 0' "$work/alt.log"
 lean --run Main.lean -- prove examples/audit/Bustabad.sci > "$work/PaperProof.lean"
 LEAN_PATH= lean "$work/PaperProof.lean" > "$work/positive"
+# Verify that the exported program agrees with the proved implementation.
+cp "$work/PaperProof.lean" "$work/Evidence.lean"
+(cd "$work" && LEAN_PATH= lean -o Evidence.olean Evidence.lean > link.build)
+lean AuditLink.lean > "$work/link.log" || { cat "$work/link.log" >&2; exit 1; }
+for lemma in linkCount linkTotals linkDecision linkCut; do
+  grep -Fxq "'$lemma' does not depend on any axioms" "$work/link.log"
+done
 # Flip only the comparison for the first p; do not accept unrelated errors.
 awk '/^theorem audit_1 :/ {sub("8200 ≤ 50000", "8200 > 50000")} {print}' "$work/PaperProof.lean" > "$work/Tampered.lean"
 grep -Fq 'theorem audit_1 : 8200 > 50000' "$work/Tampered.lean"

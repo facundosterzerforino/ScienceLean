@@ -54,3 +54,18 @@ def waldStudy := "science Example where\nsignificance_threshold 0.05\ntable Tria
 #guard (run (waldStudy.replace "0.024 significant" "0.08")).toOption.any
   (fun ls => ls.all (fun l => (l.splitOn "numeric mismatch").length == 1))
 #guard (run (sampleStudy.replace "0.050" "0.05")).toOption == (run sampleStudy).toOption
+
+-- A matching printed p can still straddle alpha. Do not certify agreement.
+def borderline := (waldStudy.replace "df 2" "df 1").replace "0.024" "0.050"
+#guard (run borderline).toOption.any (fun ls => ls.any
+  (fun l => (l.splitOn "threshold unresolved").length == 2))
+#guard (Certificate.emit waldStudy).toOption.any (fun ls => ls.any
+  (fun s => (s.splitOn "verdict 5093000 500 5991 24000 500 50000 = some false").length == 2))
+#guard (Certificate.emit waldStudy).toOption.any (fun ls => ls.any
+  (fun s => (s.splitOn "totals [(5093000,500,5991)] = (0,1,0)").length == 2))
+#guard (Certificate.emit (waldStudy.replace "5.093" "5.991")).toOption.any (fun ls => ls.any
+  (fun s => (s.splitOn "totals [(5991000,500,5991)] = (0,0,1)").length == 2))
+#guard (exactPaper borderline).toOption.any (fun ls => ls.contains
+  "Trial/test: Wald 5.093 df=1 p=0.050; threshold unresolved")
+#guard (exactPaper sampleStudy).toOption == (run sampleStudy).toOption
+#guard (exactPaper "science Test where\nbound sqrt 2 m² -> m").toOption.isNone

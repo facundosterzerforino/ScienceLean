@@ -5,25 +5,77 @@ open Lean (Rat)
 
 -- Fixed ticks, outward rounding, no float or unchecked narrowing.
 private def ticks : Int := 1000000000
-private def down (x : Rat) : Int := (x.num * ticks) / (Int.ofNat x.den)
+-- Integer floors and ceilings expressed without a floating-point model.
+def floorDiv (n d : Int) := n / d
+def ceilDiv (n d : Int) := -(floorDiv (-n) d)
+
+theorem floorSound (n d : Int) (hd : 0 < d) :
+    d * floorDiv n d ≤ n ∧ n < d * floorDiv n d + d := by
+  unfold floorDiv
+  have e := Int.emod_add_ediv n d
+  have l := Int.emod_nonneg n (show d ≠ 0 by omega)
+  have u := Int.emod_lt_of_pos n hd
+  omega
+
+theorem ceilSound (n d : Int) (hd : 0 < d) :
+    d * ceilDiv n d - d < n ∧ n ≤ d * ceilDiv n d := by
+  have := floorSound (-n) d hd
+  unfold ceilDiv
+  rw [Int.mul_neg]
+  omega
+
 private def magnitude (x : Rat) := if x < 0 then -x else x
 
-private def outward (center radius : Rat) : Int × Int :=
-  (down (center-radius), -(down (-(center+radius))))
+def outward (center radius : Rat) : Int × Int :=
+  let l := center - radius
+  let h := center + radius
+  (floorDiv (l.num*ticks) (Int.ofNat l.den), ceilDiv (h.num*ticks) (Int.ofNat h.den))
 
--- Bisection on integer ticks with checked final inequalities.
-private def root (x : Rat) : Except String (Int × Int) := do
-  if x < 0 || x > 1000000000000 then throw "sqrt requires 0 <= x <= 10^12"
-  let n := x.num * ticks * ticks
-  let d := Int.ofNat x.den
+-- Only the rounding stage is certified here, not the series remainder.
+theorem outwardSound (center radius : Rat)
+    (hl : 0 < (center-radius).den) (hu : 0 < (center+radius).den) :
+    Int.ofNat (center-radius).den * (outward center radius).1 ≤
+        (center-radius).num * 1000000000 ∧
+    (center+radius).num * 1000000000 ≤
+        Int.ofNat (center+radius).den * (outward center radius).2 := by
+  exact ⟨(floorSound _ _ (Int.ofNat_pos.mpr hl)).1,
+         (ceilSound _ _ (Int.ofNat_pos.mpr hu)).2⟩
+
+-- The proposal is untrusted. A successful result must satisfy the exact
+-- squared inequalities, even if the bisection is replaced or runs out of fuel.
+private def propose (n d : Int) : Int × Int := Id.run do
   let mut lo : Int := 0
   let mut hi : Int := 1000000000000001
   for _ in [:51] do
     if hi-lo <= 1 then break
     let m := (lo+hi)/2
     if m*m*d <= n then lo := m else hi := m
-  if lo < 0 || hi != lo+1 || lo*lo*d > n || hi*hi*d <= n then throw "invalid root bracket"
-  return (lo,if lo*lo*d == n then lo else hi)
+  return (lo, if lo*lo*d == n then lo else hi)
+
+def RootSpec (x : Rat) (b : Int × Int) : Prop :=
+  let n := x.num * 1000000000 * 1000000000
+  let d := Int.ofNat x.den
+  0 < d ∧ 0 ≤ b.1 ∧ b.1 ≤ b.2 ∧ b.2 ≤ b.1+1 ∧
+    b.1*b.1*d ≤ n ∧ n ≤ b.2*b.2*d
+
+instance (x : Rat) (b : Int × Int) : Decidable (RootSpec x b) := by
+  unfold RootSpec
+  infer_instance
+
+def root (x : Rat) : Except String (Int × Int) :=
+  if x < 0 || x > 1000000000000 then .error "sqrt requires 0 <= x <= 10^12"
+  else
+    let b := propose (x.num*ticks*ticks) (Int.ofNat x.den)
+    if RootSpec x b then .ok b else .error "invalid root bracket"
+
+theorem rootSound {x : Rat} {b : Int × Int} (h : root x = .ok b) : RootSpec x b := by
+  unfold root at h
+  split at h
+  · contradiction
+  · dsimp only at h
+    split at h
+    · cases h; assumption
+    · contradiction
 
 -- 2 atanh(z), |z| <= 1/3. Bound the omitted odd powers geometrically.
 private def logarithm (x : Rat) : Except String (Int × Int) := do

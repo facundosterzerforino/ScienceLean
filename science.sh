@@ -16,7 +16,9 @@ lean -o "$work/PaperStats.olean" PaperStats.lean
 lean -o "$work/Paper.olean" Paper.lean
 lean -o "$work/Language.olean" Language.lean
 if [ "${1:-}" = audit ]; then
-  if [ "$#" -ne 2 ]; then printf '%s\n' 'usage: sh science.sh audit PAPER.sci' >&2; exit 1; fi
+  exact=0
+  if [ "${2:-}" = --exact ]; then exact=1; shift; fi
+  if [ "$#" -ne 2 ]; then printf '%s\n' 'usage: sh science.sh audit [--exact] PAPER.sci' >&2; exit 1; fi
   # Snapshot once. The proof and the report must see the same bytes.
   cp -- "$2" "$work/input.sci"
   lean --run Main.lean -- prove "$work/input.sci" > "$work/Evidence.lean"
@@ -25,8 +27,13 @@ if [ "${1:-}" = audit ]; then
   n=$(grep -c '^theorem audit_' "$work/Evidence.lean")
   test "$n" -gt 0
   test "$(grep -c 'AuditCertificate.audit_.*does not depend on any axioms' "$work/audit.log")" -eq "$n"
-  lean --run Main.lean -- "$work/input.sci"
-  printf 'Lean: %s exact checks verified; numeric p estimates not certified.\n' "$n"
+  if [ "$exact" = 1 ]; then
+    lean --run Main.lean -- exact-report "$work/input.sci"
+    printf 'Lean: %s exact checks verified; no numerical estimates requested.\n' "$n"
+  else
+    lean --run Main.lean -- "$work/input.sci"
+    printf 'Lean: %s exact checks verified; numeric p estimates not certified.\n' "$n"
+  fi
   exit 0
 fi
 lean --run Main.lean -- "$@"

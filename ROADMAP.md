@@ -46,6 +46,14 @@ Elementary point enclosures: `sh verify.sh` passed, as did 505 grid comparisons 
 
 Guarded fraction proofs and staged freeze/predict/judge checked by `sh verify.sh`. The fixture retains one conflict and one undefined case out of three. Training-only replay is not authentication or external validation. No equivalence theorem to Lean.Rat yet. The 100-model differential and 505-point elementary checks passed.
 
+## Formal correctness across ScienceLean
+
+Track [theorems, assumptions and gaps](FORMAL.md) per operation. A passing benchmark is not a proof. Before promoting a scientific result to verified status, require a semantic specification, a checked link to the actual executable operation and explicit assumptions. Keep estimates separate. Do not count one checked instance as a general theorem.
+
+- [x] General count, majority, rounding, interval membership, strict Wald threshold separation, and successful square-root bracket guarantees. Check equivalence of four exported arithmetic helpers to their runtime definitions.
+- [ ] Certified probability enclosures and reference cutoffs; remove dependence on unverified distributions for statistical claims.
+- [ ] Prove parsing, units, evaluator, interval propagation, inference, selection and end-to-end report correspondence. Track partial and total correctness separately.
+
 ## Paper verification first
 
 Acceptance rule: a reusable audit must run through the public `.sci` language without a handwritten Lean program for each paper. Transcribe only the data, assumptions and source claims, not the verdicts. Keep generated proofs, numerical diagnostics and methodological interpretation separate. Require a changed-input control and a different study. Autonomous discovery and universal import are not prerequisites.

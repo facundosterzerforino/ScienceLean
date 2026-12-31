@@ -35,6 +35,15 @@ Expected summary: `x: n=2 weighted mean=9/5 m; chi-square=13/4`.
 
 ## Paper audits: reported significance and Wald decisions
 
+For arithmetic without any floating-point diagnostics, run:
+
+```sh
+sh science.sh audit --exact examples/audit/Bustabad.sci
+```
+
+This mode verifies the certificate before printing its report, just like `audit`. Neither certificate generation nor `--exact` reporting requests a numerical tail estimate. The reference cutoffs remain external input, not a derivation of the chi-square distribution. `exact-report` is an internal rendering step, not a verifier. See [formal coverage](FORMAL.md).
+
+
 Run `sh science.sh audit examples/audit/Bustabad.sci`. The shell snapshots one study, generates an independent proof file from numeric data, checks it with a clean project import path and only then prints the report. Conflicts are valid findings, not program failures. `sh science.sh MODEL.sci` prints diagnostics without checking the certificate. Retain one with `sh science.sh prove MODEL.sci > Evidence.lean` and check using `LEAN_PATH= lean Evidence.lean`.
 
 ```text
@@ -50,7 +59,7 @@ wald interaction 5.093 df 2 p 0.024 significant
 
 - Use decimals with a dot, at most six fractional places, no exponents. The threshold is in (0,1); printed p is in [0,1]. Identifiers are alphanumeric or underscore, max 64 characters. At most 1024 lines after the threshold, 64 unique rows per table. Do not mix p and Wald rows in one table. Count each reported model once; do not mix global tests with coefficient contrasts.
 - A `significant` suffix transcribes the author's mark, not an instruction to classify. An unmarked row makes no claim. Optional `or VALUE ci LOW HIGH` checks containment of 1; this is descriptive, not an assumed link to a particular test. Close a table with optional `claim majority` (strict) or `claim significant_models = N`. Counts always use the printed p and inclusive threshold, not recomputed estimates.
-- `wald ID W df D p P [significant]` assumes an upper-tail chi-square reference at alpha 0.05 with D = 1..10 [1]. Exact checks compare millionth ticks, allowing half the final printed unit for W and 0.0005 for the rounded cutoff. Touching bands are unresolved. A discrepancy solely near a rounded p boundary is also unresolved. Wald above/below counts refer to W versus its critical value, not to the printed p column.
+- `wald ID W df D p P [significant]` assumes an upper-tail chi-square reference at alpha 0.05 with D = 1..10 [1]. Exact checks compare millionth ticks, allowing half the final printed unit for W and 0.0005 for the rounded cutoff. Touching bands are unresolved. If the rounded p range can lie on both sides of alpha, the decision is unresolved even when the printed p agrees. An upper endpoint equal to alpha is significant under the inclusive convention. Half-units are rounded outward to whole millionths. Wald above/below counts refer to W versus its critical value, not to the printed p column.
 - A second diagnostic estimates p (W = 0..40) by a floating-point incomplete gamma series [2], rounded to three decimals. A same-side numeric mismatch is a warning, not a proof. A df=1 hint means only that the alternative matches at three places; never rewrite the author's df. No model refit, multiple-testing adjustment or causal inference occurs.
 - The certificate checks integer comparisons, counts, reported claims, interval membership and rounded critical comparisons, not the verifier, source transcription, reference distribution, floating-point p, suggestions, or empirical validity. Names are never interpolated into Lean terms. Tests include a deliberately flipped comparison. `python -E -B benchmark/wald.py` independently checks 810 numerical outputs using a separate recurrence.
 
