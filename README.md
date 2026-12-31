@@ -2,6 +2,8 @@
 
 # 🌱 ScienceLean
 
+**[Empezá acá en español](docs/README.md) · [Cómo leer una auditoría real](docs/auditar-un-paper.md)**
+
 **A little lab for asking “what if?”**
 
 `v1.0.0` · `Lean 4.10.0` · `offline CLI`
@@ -12,7 +14,7 @@
 
 A meter reads **118 J**. Your model predicts **120 J**. Do they agree? Give ScienceLean the tolerance and it will show its work.
 
-**Audit reported statistical claims:** `sh science.sh audit --exact examples/audit/Bustabad.sci` skips numerical p estimates, checks a transcribed study and verifies the generated arithmetic certificate. [Scope and controls](Language.md#paper-audits-reported-significance-and-wald-decisions).
+**Audit a paper:** `sh science.sh audit --series examples/audit/Bustabad.sci` checks a transcribed study and reports Wald probability bounds without critical tables. [Walkthrough in Spanish](docs/auditar-un-paper.md) · [Audit modes](Language.md#paper-audits-reported-significance-and-wald-decisions) · [Proof coverage](FORMAL.md).
 
 ## 🐣 Try a model
 
@@ -58,7 +60,7 @@ Replace `sh science.sh circuit.sci` with `sh verify.sh` for regression tests, st
 | Lean proofs | [Motion and census theorems](ScienceLean.lean) under explicit premises. They do not certify arbitrary `.sci` files. |
 | Experimental | `normal`, `seek`, quoted draft review and the [Lean graph API](Network.lean). A matching quote or fitted candidate is not independent evidence. |
 
-No model calls, telemetry or account needed. The examples use synthetic data.
+No model calls, telemetry or account needed. The examples include synthetic controls and a transcribed study.
 
 **Try the conservation examples:** `sh science.sh balances.sci` checks an energy cycle, a watershed and a population census with the same [verified rule](Conservation.lean).
 
