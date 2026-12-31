@@ -30,7 +30,7 @@ lean -o "$work/Paper.olean" Paper.lean
 lean -o $work/Language.olean Language.lean
 lean LanguageTests.lean
 lean ChiSquareTests.lean > "$work/chi.log" || { cat "$work/chi.log" >&2; exit 1; }
-for lemma in seriesBracket boxSound certifySound encloseSound positiveDen tailCutSound certified sideSound; do
+for lemma in seriesBracket boxSound certifySound encloseSound positiveDen tailCutSound certified sideSound encloseDomain encloseTotal encloseTight; do
   grep -Fxq "'ScienceLib.ChiSquare.$lemma' depends on axioms: [propext, Quot.sound]" "$work/chi.log" || { cat "$work/chi.log" >&2; exit 1; }
 done
 lean PaperTests.lean

@@ -208,21 +208,75 @@ theorem certifySound {w h df l u : Nat} (ok : verify w h df l u = true) :
   | inl zero => exact Or.inl zero
   | inr pos => exact Or.inr (transQ nu (transQ pos (mulMono (reflQ _) dl)))
 
--- Untrusted binary search. Only verify can authorize a returned bracket.
-private def search (pred : Nat → Bool) : Nat := Id.run do
-  let mut lo := 0
-  let mut hi := scale+1
-  for _ in [:21] do
-    let mid := (lo+hi)/2
-    if pred mid then lo := mid else hi := mid
-  return lo
+-- On [lo,hi), lo is a successful probe or the zero sentinel. A split
+-- discards half of the remaining grid. Retain the independent verifier.
+private def bisect (pred : Nat → Bool) : Nat → Nat → Nat → Nat
+  | 0, lo, _ => lo
+  | n+1, lo, hi =>
+    if hi ≤ lo+1 then lo else
+      let mid := (lo+hi)/2
+      if pred mid then bisect pred n mid hi else bisect pred n lo mid
+
+private def Down (pred : Nat → Bool) : Prop :=
+  ∀ a b, a ≤ b → pred b = true → pred a = true
+
+private theorem bisectSpec {pred : Nat → Bool} (down : Down pred)
+    (n lo hi : Nat) (ord : lo < hi) (width : hi ≤ lo + 2^n)
+    (start : lo = 0 ∨ pred lo = true) :
+    let r := bisect pred n lo hi
+    r < hi ∧ (r = 0 ∨ pred r = true) ∧ ∀ p, p < hi → pred p = true → p ≤ r := by
+  induction n generalizing lo hi with
+  | zero =>
+    rw [Nat.pow_zero] at width
+    rw [bisect]
+    exact ⟨ord, start, fun p hp _ => by omega⟩
+  | succ n ih =>
+    rw [Nat.pow_succ] at width
+    rw [bisect]
+    split
+    · exact ⟨ord, start, fun p hp _ => by omega⟩
+    · dsimp only
+      split
+      · rename_i good
+        exact ih _ _ (by omega) (by omega) (.inr good)
+      · rename_i bad
+        obtain ⟨h1,h2,h3⟩ := ih lo ((lo+hi)/2) (by omega) (by omega) start
+        refine ⟨by omega, h2, ?_⟩
+        intro p _ hp
+        have small : p < (lo+hi)/2 := Nat.lt_of_not_ge (fun ge => bad (down _ p ge hp))
+        exact h3 p small hp
+
+private def search (pred : Nat → Bool) := bisect pred 20 0 (scale+1)
+
+private theorem searchSpec {pred : Nat → Bool} (down : Down pred) :
+    search pred ≤ scale ∧ (search pred = 0 ∨ pred (search pred) = true) ∧
+    ∀ p, p ≤ scale → pred p = true → p ≤ search pred := by
+  obtain ⟨a,b,c⟩ := bisectSpec down 20 0 (scale+1) (by decide) (by decide) (.inl rfl)
+  exact ⟨Nat.le_of_lt_succ a,b,fun p hp => c p (Nat.lt_succ_of_le hp)⟩
+
+private theorem cutAnti {a b : Nat} (h : a ≤ b) : cut b ≼ cut a := by
+  apply sqMono
+  exact Nat.mul_le_mul_right scale (by omega : scale - b ≤ scale - a)
+
+private def lowOK (b : Box) (p : Nat) := cross b.nu (mul (cut p) b.dl)
+private def highOK (b : Box) (p : Nat) := cross (mul (cut (scale-p)) b.du) b.nl
+
+private theorem lowDown (b : Box) : Down (lowOK b) := by
+  intro i j h hj
+  exact (crossSpec _ _).mpr (transQ ((crossSpec _ _).mp hj) (mulMono (cutAnti h) (reflQ _)))
+
+private theorem highDown (b : Box) : Down (highOK b) := by
+  intro i j h hj
+  exact (crossSpec _ _).mpr (transQ (mulMono (cutAnti (by omega : scale-j ≤ scale-i))
+    (reflQ _)) ((crossSpec _ _).mp hj))
+
+private def candidate (b : Box) : Nat × Nat :=
+  (search (lowOK b), scale - search (highOK b))
 
 def enclose (w h df : Nat) : Option (Nat × Nat) :=
   if 1 ≤ df && df ≤ 10 && w+h ≤ 40000000 then
-    let b := box (w-h) (w+h) df
-    let lo := search (fun p => cross b.nu (mul (cut p) b.dl))
-    let hi := scale - search (fun p => cross (mul (cut (scale-p)) b.du) b.nl)
-    if verify w h df lo hi then some (lo,hi) else none
+    let out := candidate (box (w-h) (w+h) df)
+    if verify w h df out.1 out.2 then some out else none
   else none
 
 theorem encloseSound {w h df l u : Nat} (ok : enclose w h df = some (l,u)) :
@@ -317,6 +371,101 @@ def Certified (w h df l u : Nat) : Prop :=
 theorem certified {w h df l u : Nat} (ok : verify w h df l u = true) :
     Certified w h df l u :=
   ⟨certifySound ok, fun _ hl hu => tailCutSound (certifySound ok) hl hu⟩
+
+-- A zero lower endpoint is unconditional. The opposite search always
+-- accepts zero, because the CDF threshold for a tail of one is zero.
+private theorem endpoints (b : Box) :
+    (candidate b).1 ≤ scale ∧ (candidate b).2 ≤ scale ∧
+    ((candidate b).1 = 0 ∨ b.nu ≼ mul (cut (candidate b).1) b.dl) ∧
+    mul (cut (candidate b).2) b.du ≼ b.nl := by
+  obtain ⟨lc,lv,_⟩ := searchSpec (lowDown b)
+  obtain ⟨_,uv,_⟩ := searchSpec (highDown b)
+  refine ⟨lc, Nat.sub_le _ _, lv.imp_right ((crossSpec _ _).mp), ?_⟩
+  apply (crossSpec _ _).mp
+  change highOK b (search (highOK b)) = true
+  rcases uv with hz|good
+  · rw [hz]
+    simp [highOK, cross, mul, cut, sq]
+  · exact good
+
+-- Never sort or clamp crossing endpoints. Compare both tests against one
+-- common truncation at the left endpoint and cancel its positive denominator.
+private theorem ordered {a b df l u : Nat} (ab : a ≤ b) (cap : b ≤ 40000000)
+    (lc : l ≤ scale) (low : l = 0 ∨ (box a b df).nu ≼ mul (cut l) (box a b df).dl)
+    (high : mul (cut u) (box a b df).du ≼ (box a b df).nl) : l ≤ u := by
+  rcases low with hz|low
+  · exact hz ▸ Nat.zero_le _
+  have bot : whole a ≼ whole b := by simpa [le, whole] using ab
+  have top : whole a ≼ whole 40000000 := by simpa [le, whole] using Nat.le_trans ab cap
+  obtain ⟨nl,nu,dl,du⟩ := boxSound (reflQ _) bot top df 0
+  have cmp : cut u ≼ cut l := cancelQ (positiveDen df (whole a) (depth+0))
+    (transQ (mulMono (reflQ _) du) (transQ high (transQ nl
+      (transQ nu (transQ low (mulMono (reflQ _) dl))))))
+  apply Nat.le_of_not_lt
+  intro bad
+  have gt : ¬ whole l ≼ whole u := by simpa [le, whole] using Nat.not_le_of_lt bad
+  have lim : whole l ≼ whole scale := by simpa [le, whole] using lc
+  exact probeStrict lim gt (by simpa only [probe, whole, Nat.mul_one, cut] using cmp)
+
+private theorem candidateValid {w h df : Nat} (hd : 1 ≤ df) (hu : df ≤ 10)
+    (hw : w+h ≤ 40000000) :
+    let c := candidate (box (w-h) (w+h) df)
+    verify w h df c.1 c.2 = true := by
+  obtain ⟨lc,uc,low,high⟩ := endpoints (box (w-h) (w+h) df)
+  have lu := ordered (by omega : w-h ≤ w+h) hw lc low high
+  simp only [verify, accepts, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true,
+    beq_iff_eq, crossSpec]
+  exact ⟨⟨⟨hd,hu⟩,hw⟩,⟨⟨⟨lu,uc⟩,low⟩,high⟩⟩
+
+/-- Every admitted statistic and rounding band returns a certified interval. -/
+theorem encloseTotal {w h d : Nat} (hd : 1 ≤ d) (hu : d ≤ 10) (hw : w+h ≤ 40000000) :
+    ∃ l u, enclose w h d = some (l,u) ∧ Certified w h d l u := by
+  have ok := candidateValid hd hu hw
+  refine ⟨_, _, ?_, certified ok⟩
+  simp only [enclose, decide_eq_true hd, decide_eq_true hu, decide_eq_true hw,
+    Bool.and_self, if_true, ok]
+
+theorem encloseDomain (w h d : Nat) : (∃ l u, enclose w h d = some (l,u)) ↔
+    1 ≤ d ∧ d ≤ 10 ∧ w+h ≤ 40000000 := by
+  constructor
+  · rintro ⟨l,u,out⟩
+    unfold enclose at out
+    split at out
+    · rename_i hd
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hd
+      exact ⟨hd.1.1,hd.1.2,hd.2⟩
+    · contradiction
+  · rintro ⟨hd,hu,hw⟩
+    obtain ⟨l,u,out,_⟩ := encloseTotal hd hu hw
+    exact ⟨l,u,out⟩
+
+/-- Tight only relative to this verifier and its grid, not to the real range. -/
+theorem encloseTight {w h d l u a b : Nat} (out : enclose w h d = some (l,u))
+    (alt : verify w h d a b = true) : a ≤ l ∧ u ≤ b := by
+  simp only [verify, accepts, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true,
+    beq_iff_eq] at alt
+  obtain ⟨_,⟨⟨⟨ab,cap⟩,low⟩,high⟩⟩ := alt
+  let box' := box (w-h) (w+h) d
+  have left : a ≤ search (lowOK box') := by
+    rcases low with ha|ha
+    · rw [ha]; exact Nat.zero_le _
+    · exact (searchSpec (lowDown box')).2.2 a (Nat.le_trans ab cap) ha
+  have test : highOK box' (scale-b) = true := by
+    unfold highOK
+    rw [Nat.sub_sub_self cap]
+    exact high
+  have right := (searchSpec (highDown box')).2.2 (scale-b) (Nat.sub_le _ _) test
+  have eq : candidate box' = (l,u) := by
+    unfold enclose at out
+    split at out
+    · dsimp only at out
+      split at out
+      · exact Option.some.inj out
+      · cases out
+    · cases out
+  change a ≤ (l,u).1 ∧ (l,u).2 ≤ b
+  rw [← eq]
+  exact ⟨left, show scale - search (highOK box') ≤ b by omega⟩
 
 -- A decision concerns the whole band, never just its midpoint.
 def sideP (l u a : Nat) : Option Bool :=

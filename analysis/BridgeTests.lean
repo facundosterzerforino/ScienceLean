@@ -25,3 +25,16 @@ theorem interaction : (78355:ℝ)/1000000 ≤ survival 2 (5093/1000) ∧
   have hc : Encloses 5093000 0 2 78355 78356 := certifySound (by decide)
   exact real_band hc (by norm_num [scale]) (by norm_num [scale])
 #print axioms interaction
+#print axioms real_total
+#print axioms real_side
+example {w h d l u a : ℕ} (out : enclose w h d = some (l,u))
+    (side : sideP l u a = some false) {W : ℝ}
+    (lo : ((w-h:ℕ):ℝ)/scale ≤ W) (hi : W ≤ ((w+h:ℕ):ℝ)/scale) :
+    (a:ℝ)/scale < survival d W := by
+  exact (real_side out side lo hi).2 rfl
+#print axioms real_disjoint
+-- Also exercise the other side of the disjunction: the printed p is too high.
+example {w h d l u p r : ℕ} (env : Encloses w h d l u) (high : u+r < p)
+    {W P : ℝ} (ha : ((w-h:ℕ):ℝ)/scale ≤ W) (hb : W ≤ ((w+h:ℕ):ℝ)/scale)
+    (hp : ((p-r:ℕ):ℝ)/scale ≤ P) (hq : P ≤ ((p+r:ℕ):ℝ)/scale) :
+    survival d W ≠ P := real_disjoint env (Or.inr high) ha hb hp hq

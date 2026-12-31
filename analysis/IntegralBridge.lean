@@ -157,4 +157,54 @@ theorem real_band {w h d l u : ℕ} (ok : Encloses w h d l u) {W : ℝ}
   exact ⟨h1.trans (mono (h0.trans left) ((h0.trans left).trans right) right),
          (mono h0 (h0.trans left) left).trans h2⟩
 
+-- One pair of endpoints for every real W in the band, not a different
+-- witness for each possible measurement.
+theorem real_total {w h d : ℕ} (hd : 1 ≤ d) (hu : d ≤ 10) (hw : w+h ≤ 40000000) :
+    ∃ l u, enclose w h d = some (l,u) ∧ ∀ W : ℝ,
+      ((w-h:ℕ):ℝ)/scale ≤ W → W ≤ ((w+h:ℕ):ℝ)/scale →
+      (l:ℝ)/scale ≤ survival d W ∧ survival d W ≤ (u:ℝ)/scale := by
+  obtain ⟨l,u,out,proof⟩ := encloseTotal hd hu hw
+  exact ⟨l,u,out,fun _ lo hi => real_band proof.1 lo hi⟩
+
+-- A definite side has the same meaning for the integral as for the
+-- rational test. No converse for an unresolved interval is asserted.
+theorem real_side {w h d l u a : ℕ} {v : Bool} (out : enclose w h d = some (l,u))
+    (side : sideP l u a = some v) {W : ℝ}
+    (lo : ((w-h:ℕ):ℝ)/scale ≤ W) (hi : W ≤ ((w+h:ℕ):ℝ)/scale) :
+    (v = true → survival d W ≤ (a:ℝ)/scale) ∧
+    (v = false → (a:ℝ)/scale < survival d W) := by
+  obtain ⟨low,high⟩ := real_band (encloseSound out) lo hi
+  have hs : (0:ℝ) < scale := by norm_num [scale]
+  unfold sideP at side
+  split at side
+  · rename_i hu
+    cases side
+    exact ⟨fun _ => high.trans (div_le_div_of_nonneg_right (by exact_mod_cast hu) hs.le),
+      fun h => by contradiction⟩
+  · split at side
+    · rename_i hl
+      cases side
+      exact ⟨fun h => by contradiction, fun _ =>
+        lt_of_lt_of_le ((div_lt_div_right hs).mpr (by exact_mod_cast hl)) low⟩
+    · cases side
+
+-- The same strict disjunction used by the emitted comparison theorem.
+-- P is any real value compatible with the printed probability, not just
+-- its decimal midpoint. Closed bands that touch do not imply a mismatch.
+theorem real_disjoint {w h d l u p r : ℕ} (env : Encloses w h d l u)
+    (gap : p+r < l ∨ u+r < p) {W P : ℝ}
+    (a : ((w-h:ℕ):ℝ)/scale ≤ W) (b : W ≤ ((w+h:ℕ):ℝ)/scale)
+    (hp : ((p-r:ℕ):ℝ)/scale ≤ P) (hq : P ≤ ((p+r:ℕ):ℝ)/scale) :
+    survival d W ≠ P := by
+  obtain ⟨low,high⟩ := real_band env a b
+  have hs : (0:ℝ) < scale := by norm_num [scale]
+  rcases gap with below | above
+  · have sep : ((p+r:ℕ):ℝ)/scale < (l:ℝ)/scale :=
+      (div_lt_div_right hs).mpr (by exact_mod_cast below)
+    exact ne_of_gt (lt_of_le_of_lt hq (lt_of_lt_of_le sep low))
+  · have gapNat : u < p-r := by omega
+    have sep : (u:ℝ)/scale < ((p-r:ℕ):ℝ)/scale :=
+      (div_lt_div_right hs).mpr (by exact_mod_cast gapNat)
+    exact ne_of_lt (lt_of_le_of_lt high (lt_of_lt_of_le sep hp))
+
 end ScienceLib.ChiSquare.Analysis

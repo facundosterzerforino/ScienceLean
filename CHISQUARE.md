@@ -23,9 +23,17 @@ A = 1 + a_0 + a_0 a_1 + ...           a_j = (2j+1)^2 / (4(2j+2)(2j+3))
 
 Here S_0 is the exponential series at W/2. The odd constant uses the arcsine series at 1/2: A = 2 arcsin(1/2), so the constant is pi/2 without a floating-point value of pi.[4]
 
-**What Lean proves.** `pairAt` implements the numerator and denominator for a common finite truncation of these series using nonnegative fractions. Inputs and output probes are in millionths. `positiveDen` excludes zero denominators. `seriesBracket` bounds every continuation of a Horner expansion by replacing the rest with 1 and 2 once all successive ratios are at most 1/2. `arcSmall` and `stepSmall` establish that condition at depth 72. `boxSound` propagates the bounds over the whole input interval. `verify` uses cross-products against squared complementary probabilities; the binary search proposing an interval is not trusted.
+**What Lean proves.** `pairAt` implements the numerator and denominator for a common finite truncation of these series using nonnegative fractions. Inputs and output probes are in millionths. `positiveDen` excludes zero denominators. `seriesBracket` bounds every continuation of a Horner expansion by replacing the rest with 1 and 2 once all successive ratios are at most 1/2. `arcSmall` and `stepSmall` establish that condition at depth 72. `boxSound` propagates the bounds over the whole input interval. `verify` uses cross-products against squared complementary probabilities; it rechecks the proposed interval independently of the search proof.
 
 `TailAbove` defines a lower cut: a nonnegative rational t is below the series tail if some strictly larger rational s up to one has all sufficiently late squared CDF truncations at most (1-s)^2. `Certified` proves the bounds on all sufficiently late truncations and inclusion of every probe below the lower endpoint, and excludes the upper endpoint. `sideSound` connects a decided threshold to this cut. Generated point and band theorems use `certified (by decide)`; the verification gate allows the Lean logical dependencies `propext` and `Quot.sound` but neither admitted proofs nor native decision axioms.
+
+## Totality and resolution of the executable search
+
+`encloseDomain` proves that `enclose w h d` returns a pair **if and only if** `1 ≤ d ≤ 10` and `w+h ≤ 40000000`, with natural numbers in millionths. `encloseTotal` supplies a `Certified` witness for the returned pair. This concerns the library function, not parsing or I/O. The lower input endpoint is clipped at zero. A band ending exactly at 40 is admissible; a band extending one tick farther is not.
+
+The two searches use decreasing predicates, one on the tail and one on its complement. At most 20 bisections suffice because `1000001 ≤ 2^20`. Zero is an unconditional lower bound even when the lower test rejects every probe. A common finite truncation with a positive denominator proves that the two bounds cannot cross. No fallback interval or endpoint sorting is needed.
+
+`encloseTight` proves that if the function returns `[l,u]`, any other `[a,b]` accepted by `verify` for the same input satisfies `a ≤ l` and `u ≤ b`. This is optimality for the **fixed box, depth and millionth grid**. A different enclosure method may improve the result. In particular, totality does not require that a band settle a threshold decision.
 
 ## Analytic bridge (optional mathlib verification)
 
@@ -38,7 +46,7 @@ Encloses w h d l u,   max(0,w-h)/10^6 ≤ W ≤ (w+h)/10^6
 ⇒ l/10^6 ≤ 1 − γ(d/2,W/2)/Γ(d/2) ≤ u/10^6
 ```
 
-This proves the bounds for the usual chi-square survival function.[1] The proof uses `Encloses` directly, not an equivalence for every possible `TailAbove` probe. It does not prove that all candidate searches succeed, that a given Wald model is appropriate, or that the source PDF and display were transcribed correctly. No model-specific assumption enters the integral proof.
+This proves the bounds for the usual chi-square survival function.[1] The proof uses `Encloses` directly, not an equivalence for every possible `TailAbove` probe. The theorem `real_total` gives one returned interval valid for every real statistic in the band. `real_side` proves each definite threshold side for the integral (equality counts as significant). `real_disjoint` excludes equality for all pairs of real inputs in the two separated rounding bands. The optional check applies it to all four disjoint rows in the fixture using the emitted inequalities. None of this proves that a given Wald model is appropriate or that the source PDF and display were transcribed correctly. No model-specific assumption enters the integral proof.
 
 ### Reproduce with Lean 4.10.0
 
