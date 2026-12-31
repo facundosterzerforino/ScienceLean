@@ -52,7 +52,8 @@ Track [theorems, assumptions and gaps](FORMAL.md) per operation. A passing bench
 
 - [x] General count, majority, rounding, interval membership, strict Wald threshold separation, and successful square-root bracket guarantees. Check equivalence of four exported arithmetic helpers to their runtime definitions.
 - [x] [Table-free rational series enclosures](CHISQUARE.md) for Wald rows, checked point and rounding band.
-- [ ] Prove that the series cut equals the normalized chi-square integral. Derive reference quantiles and formalize further test families.
+- [x] Prove that series enclosures bound the normalized chi-square integral over real rounding bands (`analysis/check.sh`).
+- [ ] Derive reference quantiles and formalize further test families.
 - [ ] Prove parsing, units, evaluator, interval propagation, inference, selection and end-to-end report correspondence. Track partial and total correctness separately.
 
 ## Paper verification first

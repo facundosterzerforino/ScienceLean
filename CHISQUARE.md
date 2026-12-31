@@ -27,7 +27,32 @@ Here S_0 is the exponential series at W/2. The odd constant uses the arcsine ser
 
 `TailAbove` defines a lower cut: a nonnegative rational t is below the series tail if some strictly larger rational s up to one has all sufficiently late squared CDF truncations at most (1-s)^2. `Certified` proves the bounds on all sufficiently late truncations and inclusion of every probe below the lower endpoint, and excludes the upper endpoint. `sideSound` connects a decided threshold to this cut. Generated point and band theorems use `certified (by decide)`; the verification gate allows the Lean logical dependencies `propext` and `Quot.sound` but neither admitted proofs nor native decision axioms.
 
-**Not proved:** identification of that cut with the real-valued incomplete-gamma integral, the distribution of a fitted statistic, correctness of an author's model, data provenance, or the complete file-to-report translator. The references motivate the specification; they supply no tabulated probabilities to the checker. This is a certificate for the explicit series definition, not an end-to-end proof of the statistical model.
+## Analytic bridge (optional mathlib verification)
+
+`analysis/GammaBridge.lean` interprets the runtime fractions in the reals. `series_error` gives a factorial remainder bound, and `series_limit` identifies the limit using the incomplete-gamma recurrence.[5][6] The proof uses mathlib's `Complex.partialGamma_add_one` transported to real integrals.[7] It handles the zero statistic and the exponential denominator separately.
+
+`analysis/ArcBridge.lean` proves `arc_limit` by twice bounding the error of a sine-parametrized polynomial on [0,π/6]. It identifies the actual `arc` truncations with twice that polynomial at π/6. `analysis/IntegralBridge.lean` combines both limits and proves the double-factorial normalization by induction. For every positive integer d and any input `x : Q`, `pair_limit` says the actual `pairAt` ratio tends to the square of the normalized lower gamma integral. `integral_enclosure` transfers the inequalities from `Encloses` to this limit. `real_band` uses monotonicity to cover every real W between the two rational endpoints, including irrational inputs:
+
+```text
+Encloses w h d l u,   max(0,w-h)/10^6 ≤ W ≤ (w+h)/10^6
+⇒ l/10^6 ≤ 1 − γ(d/2,W/2)/Γ(d/2) ≤ u/10^6
+```
+
+This proves the bounds for the usual chi-square survival function.[1] The proof uses `Encloses` directly, not an equivalence for every possible `TailAbove` probe. It does not prove that all candidate searches succeed, that a given Wald model is appropriate, or that the source PDF and display were transcribed correctly. No model-specific assumption enters the integral proof.
+
+### Reproduce with Lean 4.10.0
+
+The ordinary CLI and `verify.sh` still need no mathlib. In a Linux environment with a separate mathlib4 v4.10.0 checkout and its manifest dependencies built (or the matching cache installed), run the following from the ScienceLean root. Set `ML` to the absolute mathlib checkout path. The check works offline and writes build products to a fresh temporary directory.
+
+```sh
+export LEAN_PATH="$ML/.lake/build/lib"
+for dep in "$ML"/.lake/packages/*; do
+  if [ -d "$dep/.lake/build/lib" ]; then LEAN_PATH="$LEAN_PATH:$dep/.lake/build/lib"; fi
+done
+sh analysis/check.sh
+```
+
+The check requires the standard Lean dependencies `propext`, `Classical.choice`, `Quot.sound` for the real-analysis proofs. It compares the kernel embedded in `prove --series` with `ChiSquare.lean` byte for byte, replays the generated theorems against the imported module, and applies `real_band` to each of the 14 point/band enclosures in the Bustabad regression. The exported standalone certificate still checks only the rational stage; this additional check is not executed by `audit --series`.
 
 ## Regression tests
 
@@ -39,3 +64,6 @@ Here S_0 is the exponential series at W/2. The odd constant uses the arcsine ser
 [2] https://dlmf.nist.gov/8.7 — NIST DLMF: Incomplete gamma, series (8.7.1)
 [3] https://dlmf.nist.gov/5.4 — NIST DLMF: Double factorial (5.4.2)
 [4] https://dlmf.nist.gov/4.24 — NIST DLMF: Arcsine series (4.24.1)
+[5] https://dlmf.nist.gov/8.8 — Incomplete gamma recurrence
+[6] https://dlmf.nist.gov/8.2 — Incomplete gamma definition
+[7] https://raw.githubusercontent.com/leanprover-community/mathlib4/v4.10.0/Mathlib/Analysis/SpecialFunctions/Gamma/Basic.lean — Mathlib Gamma in Lean 4.10
