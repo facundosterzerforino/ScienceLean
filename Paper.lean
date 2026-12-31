@@ -7,18 +7,13 @@ private def natural (s : String) : Except String Nat := do
   let some n := s.toNat? | throw "invalid natural"
   return n
 
-private def decimal (raw : String) : Except String Nat := do
-  match raw.splitOn "." with
-  | [s] => return (← natural s) * scale
-  | [a,b] =>
-    if b.length > 6 then throw "expected at most six decimal places"
-    return (← natural a) * scale + (← natural b) * 10^(6-b.length)
-  | _ => throw "invalid decimal"
+private def decimal (raw : String) : Except String Printed.Reading := do
+  let some r := Printed.parseDecimal raw | throw "expected unsigned decimal with at most six decimal places"
+  return r
 
-private def probability (raw : String) : Except String Nat := do
-  let v ← decimal raw
-  if v > scale then throw "probability outside [0,1]"
-  return v
+private def probability (raw : String) : Except String Printed.Reading := do
+  let some r := Printed.parseProbability raw | throw "expected probability in [0,1] with at most six decimal places"
+  return r
 
 private def nameOK (s : String) :=
   !s.isEmpty && s.length <= 64 && s.toList.all (fun c => c.isAlphanum || c == '_')
@@ -64,7 +59,7 @@ private def record (t : Table) (alpha : Nat) (a id s : String) (rest : List Stri
     Except String Table := do
   if !nameOK id || t.ids.contains id then throw "invalid or duplicate row"
   if t.ps.length >= 64 then throw "too many rows in table"
-  let p ← probability s
+  let p := (← probability s).ticks
   let mut facts := t.facts ++ [if p <= alpha then s!"{p} ≤ {alpha}" else s!"{p} > {alpha}"]
   let label := t.name ++ "/" ++ id
   let mut info := t.details
@@ -74,9 +69,9 @@ private def record (t : Table) (alpha : Nat) (a id s : String) (rest : List Stri
     if p > alpha then info := info ++ [s!"{label}: marked significant; p={s} > {a}; conflict"]
   unless tail.isEmpty do
     let ["or",v,"ci",l,h] := tail | throw "expected or VALUE ci LOWER UPPER"
-    let lo ← decimal l
-    let hi ← decimal h
-    let estimate ← decimal v
+    let lo := (← decimal l).ticks
+    let hi := (← decimal h).ticks
+    let estimate := (← decimal v).ticks
     if lo > hi then throw "reversed confidence interval"
     if estimate < lo || estimate > hi then throw "OR outside reported interval"
     let prop := s!"{lo} ≤ 1000000 ∧ 1000000 ≤ {hi}"
@@ -86,10 +81,6 @@ private def record (t : Table) (alpha : Nat) (a id s : String) (rest : List Stri
     info := info ++ [s!"{label}: OR {v}; CI [{l},{h}] {verdict} 1"]
   return {t with ids := id :: t.ids, ps := p :: t.ps, details := info, facts := facts}
 
-private def halfTick (s : String) : Nat :=
-  let places := ((s.splitOn ".").getD 1 "").length
-  halfWidth (10^(6-places))
-
 private def showTail (q : Nat) : String :=
   if q >= 1000 then "1.000" else "0." ++ ((toString (1000+q)).drop 1)
 
@@ -98,12 +89,12 @@ private def wald (diagnostics : Bool) (t : Table) (alpha : Nat) (a id stat dfRaw
   if alpha != 50000 then throw "Wald requires alpha 0.05"
   unless rest == [] || rest == ["significant"] do throw "invalid Wald suffix"
   let updated ← record t alpha a id raw rest
-  let w ← decimal stat
-  let p ← probability raw
+  let ⟨w,h⟩ ← decimal stat
+  let ⟨p,radius⟩ ← probability raw
   let df ← natural dfRaw
   let some cut := critical95 df | throw "Wald requires df 1..10"
-  let result := above w (halfTick stat) cut
-  let decision := waldDecision w (halfTick stat) cut p (halfTick raw) alpha
+  let result := above w h cut
+  let decision := waldDecision w h cut p radius alpha
   let status := match decision with
     | none => "unresolved"
     | some true => "consistent"
@@ -116,15 +107,14 @@ private def wald (diagnostics : Bool) (t : Table) (alpha : Nat) (a id stat dfRaw
       -- Use the whole printed Wald rounding band, with 0.0005 extra on
       -- both endpoints for the diagnostic's own three-place rounding.
       if status == "consistent" then
-        if let some lower := tailApprox (w+halfTick stat) df then
-          if let some upper := tailApprox (w-halfTick stat) df then
-            let allowance := halfTick raw + 500
+        if let some lower := tailApprox (w+h) df then
+          if let some upper := tailApprox (w-h) df then
+            let allowance := radius + 500
             if p + allowance < lower*1000 || p > upper*1000 + allowance then
               line := line ++ "; numeric mismatch (approx)"
       if status == "conflict" && df != 1 && tailApprox w 1 == some (p/1000) && p % 1000 == 0 then
         line := line ++ "; check df=1"
     else line := line ++ "; approximation unavailable"
-  let h := halfTick stat
   let side := match result with
     | some true => s!"{w} > {cut} * 1000 + 500 + {h}"
     | some false => s!"{w} + {h} + 500 < {cut} * 1000"
@@ -134,7 +124,7 @@ private def wald (diagnostics : Bool) (t : Table) (alpha : Nat) (a id stat dfRaw
     | some true => "some true"
     | some false => "some false"
   let fact := s!"cuts.get? ({df} - 1) = some {cut} ∧ {side} ∧ " ++
-    s!"verdict {w} {h} {cut} {p} {halfTick raw} {alpha} = {expected}"
+    s!"verdict {w} {h} {cut} {p} {radius} {alpha} = {expected}"
   return { updated with
     details := updated.details ++ [line]
     tests := (w,h,cut) :: t.tests
@@ -142,7 +132,7 @@ private def wald (diagnostics : Bool) (t : Table) (alpha : Nat) (a id stat dfRaw
 
 private def parse (diagnostics : Bool) (args : List String) (data : List (List String)) : Except String Report := do
   let [a] := args | throw "expected significance_threshold ALPHA"
-  let alpha ← probability a
+  let alpha := (← probability a).ticks
   if alpha == 0 || alpha == scale then throw "alpha must be strictly between zero and one"
   if data.length > 1024 then throw "too many audit rows"
   let mut tables : List String := []

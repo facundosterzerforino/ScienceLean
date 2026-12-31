@@ -31,10 +31,10 @@ lean LanguageTests.lean
 lean PaperTests.lean
 # Do not silently accept a new axiom, an admitted proof or a native decision.
 lean FormalTests.lean > "$work/formal.log" || { cat "$work/formal.log" >&2; exit 1; }
-for lemma in countPartition countSpec countMonotone majoritySpec includesOneSpec excludesOneSpec halfWidthSound tallyPartition aboveSound pSideSound waldSound rootSound floorSound ceilSound outwardSound; do
+for lemma in countPartition countSpec countMonotone majoritySpec includesOneSpec excludesOneSpec halfWidthSound tallyPartition aboveSound pSideSound waldSound rootSound floorSound ceilSound outwardSound digitsSound parseDecimalSound parseProbabilitySound decimalAccepted probabilityAccepted printedCovers printedWaldSound; do
   grep -Eq "[.]$lemma' (does not depend on any axioms|depends on axioms: \[(propext|Classical[.]choice|Quot[.]sound)(, (propext|Classical[.]choice|Quot[.]sound))*\])$" "$work/formal.log" || { cat "$work/formal.log" >&2; exit 1; }
 done
-printf '%s\n' 'Checked 15 general arithmetic and decision theorems.'
+printf '%s\n' 'Checked 22 general arithmetic and decision theorems.'
 sh science.sh audit --exact examples/audit/Bustabad.sci > "$work/exact.audit"
 grep -Fxq 'T6_Wald/triple: Wald 5.737 df=3 p=0.017; threshold conflict' "$work/exact.audit"
 grep -Fxq 'T3_XbaI_FtM_XX: significant 3/5; claimed 4; conflict' "$work/exact.audit"

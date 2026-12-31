@@ -39,3 +39,25 @@ open ScienceLean.Language.Elementary
 #print axioms halfWidthSound
 #print axioms includesOneSpec
 #print axioms outwardSound
+-- Trailing zeros preserve magnitude but narrow the printed precision.
+open ScienceLib.PaperStats.Printed
+#guard (parseDecimal "0.05").map (fun r => (r.ticks, r.radius)) == some (50000,5000)
+#guard (parseDecimal "0.050").map (fun r => (r.ticks, r.radius)) == some (50000,500)
+#guard (parseDecimal "001.000001").map (fun r => (r.ticks, r.radius)) == some (1000001,1)
+#guard (parseDecimal "9").map (fun r => (r.ticks, r.radius)) == some (9000000,500000)
+#guard (parseProbability "1.000001").isNone
+#guard (parseProbability "1.000000").isSome
+#guard (parseProbability "0.000001").map (·.ticks) == some 1
+#guard ["", "0000000000000", "1.", ".1", "-0", "1.0000001", "1.1.1", "0.０", "1e0"].all
+  (fun s => (parseDecimal s).isNone)
+#print axioms digitsSound
+#print axioms parseDecimalSound
+#print axioms parseProbabilitySound
+-- One success iff well-formed; decisions apply to the true rounding band,
+-- including sub-millionth values not representable by the parser itself.
+#print axioms decimalAccepted
+#print axioms probabilityAccepted
+#print axioms printedCovers
+#print axioms printedWaldSound
+#guard (parseDecimal "000000000001.009090").map (fun r => (r.ticks,r.radius)) == some (1009090,1)
+#guard (parseDecimal "0.100000").map (·.radius) == some 1

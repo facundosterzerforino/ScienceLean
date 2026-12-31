@@ -6,6 +6,8 @@
 
 | Operation | Machine-checked property | Boundary |
 | --- | --- | --- |
+| Printed audit decimals | `digitsSound`, `parseDecimalSound`, `decimalAccepted`, `parseProbabilitySound`, `probabilityAccepted`: left-to-right parsing agrees with a positional base-10 specification; exact scaling and conservative precision; acceptance iff valid after splitting, and p in range | `String.splitOn` and conversion to character lists are the lexical boundary. Unsigned ASCII, 1–12 whole digits, optional 1–6 fractional digits. Not the separate quantity parser. |
+| Rounded printed Wald tests | `printedCovers`, `printedWaldSound`: all nonnegative rationals in the original half-unit bands satisfy the integer enclosure, so every decided threshold comparison holds throughout those bands | Assumes nearest rounding and a given critical-value band. The theorem does not certify the distribution or a numerical tail estimate. |
 | `count` | `countSpec`, `countPartition`, `countMonotone`: sum of inclusive indicators, disjoint complement accounting and monotonicity in the threshold | Integer values as printed, not an estimate of latent p |
 | `majority`, `includesOne` | `majoritySpec`, `includesOneSpec`, `excludesOneSpec`: more hits than misses; inclusion or strict exclusion of the neutral value | No independence or statistical power claim |
 | Rounding and Wald | `halfWidthSound`, `aboveSound`, `pSideSound`, `waldSound`, `tallyPartition`: conservative radius, sound decisions for every nonnegative rational triple in the given bands with a common positive denominator, and complete accounting of sides | Conditional on reported precision, applicable test and external critical-value bands; `none` makes no decision |
@@ -18,6 +20,6 @@ For `sh science.sh audit --exact examples/audit/Bustabad.sci`, the same 28 state
 ## Still open
 
 - Prove numerical tails, analytic remainders, normalization and a distribution-to-quantile link. `tailApprox` is a diagnostic only; never infer a certified p from its displayed digits.
-- Prove the full path from strings and declared precision to integers, unit conversions, rational arithmetic, and report rendering. Neither data provenance nor the applicability of a statistical model follows from arithmetic.
+- Extend the decimal proofs to whole-study tokenization, integer fields, unit conversions, rational arithmetic, and report rendering. Neither data provenance nor the applicability of a statistical model follows from arithmetic.
 - Complete links from the arithmetic semantics to the quantity, weighted statistics, interval/network and symbolic evaluators. Check search completeness within the specified grammar and budget, scoring, planning, memory replay and inference separately. Existing local lemmas and per-example certificates do not establish full program correctness.
 - For each operation record domain, successful-output specification, failure behavior, termination/coverage and assumptions. Require a generated or general proof linked to the public implementation and a regression that would catch a changed result. Do not assume a disputed conclusion.

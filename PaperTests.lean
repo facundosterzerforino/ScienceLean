@@ -69,3 +69,8 @@ def borderline := (waldStudy.replace "df 2" "df 1").replace "0.024" "0.050"
   "Trial/test: Wald 5.093 df=1 p=0.050; threshold unresolved")
 #guard (exactPaper sampleStudy).toOption == (run sampleStudy).toOption
 #guard (exactPaper "science Test where\nbound sqrt 2 m² -> m").toOption.isNone
+-- The same printed value can round across the cutoff at lower precision.
+#guard (exactPaper ((waldStudy.replace "df 2" "df 1").replace "0.024" "0.049999")).toOption.any
+  (fun ls => ls.contains "Trial/test: Wald 5.093 df=1 p=0.049999; threshold consistent")
+#guard (exactPaper (waldStudy.replace "0.024" "0.0240000")).toOption.isNone
+#guard (exactPaper (waldStudy.replace "5.093" "5.09e0")).toOption.isNone

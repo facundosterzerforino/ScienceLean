@@ -68,6 +68,110 @@ theorem halfWidthSound (unit : Nat) :
   unfold halfWidth
   omega
 
+namespace Printed
+
+-- Positions are counted from the right. Evaluation uses a left-to-right
+-- accumulator, so the mathematical specification does not repeat its code.
+def positional : List Char → Nat
+  | [] => 0
+  | c :: cs => (c.toNat - 48) * 10^cs.length + positional cs
+
+def digits (cs : List Char) (start : Nat) : Nat :=
+  cs.foldl (fun n c => n * 10 + (c.toNat - 48)) start
+
+theorem digitsSound (cs : List Char) (n : Nat) :
+    digits cs n = n * 10^cs.length + positional cs := by
+  induction cs generalizing n with
+  | nil => simp [digits, positional]
+  | cons c cs ih =>
+    change digits cs (n * 10 + (c.toNat - 48)) = _
+    rw [ih, List.length_cons, Nat.pow_succ, positional, Nat.add_mul,
+        Nat.mul_assoc, Nat.mul_comm 10 (10^cs.length), Nat.add_assoc]
+
+structure Reading where
+  ticks : Nat
+  radius : Nat
+  deriving Repr, BEq
+
+-- Using splitOn explicitly states the lexical boundary of this proof.
+def parts (raw : String) : Option (List Char × List Char) :=
+  match raw.splitOn "." with
+  | [a] => some (a.toList, [])
+  | [a,b] => if b.isEmpty then none else some (a.toList, b.toList)
+  | _ => none
+
+def valid (a b : List Char) : Bool :=
+  !a.isEmpty && a.length <= 12 && b.length <= 6 &&
+    (a ++ b).all (fun c => 48 <= c.toNat && c.toNat <= 57)
+
+def encode (a b : List Char) : Reading :=
+  let unit := 10^(6-b.length)
+  ⟨digits (a ++ b) 0 * unit, halfWidth unit⟩
+
+def parseDecimal (raw : String) : Option Reading :=
+  match parts raw with
+  | some (a,b) => if valid a b then some (encode a b) else none
+  | none => none
+
+def parseProbability (raw : String) : Option Reading :=
+  (parseDecimal raw).filter fun x => decide (x.ticks ≤ scale)
+
+def Represents (raw : String) (x : Reading) : Prop :=
+  ∃ a b, parts raw = some (a,b) ∧ valid a b = true ∧
+    x.ticks * 10^b.length = positional (a ++ b) * scale ∧
+    10^(6-b.length) ≤ 2*x.radius ∧ 2*x.radius ≤ 10^(6-b.length) + 1
+
+theorem parseDecimalSound {raw : String} {x : Reading}
+    (ok : parseDecimal raw = some x) : Represents raw x := by
+  unfold parseDecimal at ok
+  cases hp : parts raw with
+  | none => simp [hp] at ok
+  | some ab =>
+    obtain ⟨a,b⟩ := ab
+    rw [hp] at ok
+    by_cases hv : valid a b = true
+    · simp [hv] at ok
+      subst x
+      have hb : b.length ≤ 6 := by
+        simp [valid] at hv
+        exact hv.1.2
+      refine ⟨a, b, hp, hv, ?_, halfWidthSound _⟩
+      simp only [encode, digitsSound, Nat.zero_mul, Nat.zero_add]
+      rw [Nat.mul_assoc, ← Nat.pow_add, Nat.sub_add_cancel hb]
+      rfl
+    · simp [hv] at ok
+
+theorem parseProbabilitySound {raw : String} {x : Reading}
+    (ok : parseProbability raw = some x) : Represents raw x ∧ x.ticks ≤ scale := by
+  unfold parseProbability at ok
+  cases hp : parseDecimal raw with
+  | none => simp [hp, Option.filter] at ok
+  | some y =>
+    by_cases hy : y.ticks ≤ scale
+    · simp [hp, Option.filter, hy] at ok
+      subst x
+      exact ⟨parseDecimalSound hp, hy⟩
+    · simp [hp, Option.filter, hy] at ok
+
+theorem decimalAccepted (raw : String) :
+    (parseDecimal raw).isSome = true ↔ ∃ a b, parts raw = some (a,b) ∧ valid a b = true := by
+  cases hp : parts raw with
+  | none => simp [parseDecimal, hp]
+  | some ab =>
+    obtain ⟨a,b⟩ := ab
+    cases hv : valid a b <;> simp [parseDecimal, hp, hv]
+    exact ⟨a, b, ⟨rfl, rfl⟩, hv⟩
+
+theorem probabilityAccepted (raw : String) :
+    (parseProbability raw).isSome = true ↔
+    ∃ x, parseDecimal raw = some x ∧ x.ticks ≤ scale := by
+  cases hp : parseDecimal raw with
+  | none => simp [parseProbability, hp, Option.filter]
+  | some x =>
+    by_cases hx : x.ticks ≤ scale <;> simp [parseProbability, hp, Option.filter, hx]
+
+end Printed
+
 def tally (xs : List (Option Bool)) : Nat × Nat × Nat :=
   ((xs.filter (fun s => decide (s = some true))).length, (xs.filter (fun s => decide (s = some false))).length,
    (xs.filter (fun s => decide (s = none))).length)
@@ -168,6 +272,50 @@ theorem waldSound {w half cut p radius alpha d x y z : Nat} {verdict : Bool}
     | some sig =>
       rw [aboveSound hd hx hy hw, pSideSound hd hz hp]
       simpa [waldDecision, hw, hp] using h
+
+namespace Printed
+
+-- Rounding to nearest, with either tie rule. Double both sides so a
+-- half-millionth can be represented exactly. Values x/d are in millionths.
+def InBand (raw : String) (d x : Nat) : Prop :=
+  ∃ a b, parts raw = some (a,b) ∧
+    let u := 10^(6-b.length)
+    let center := positional (a ++ b) * u
+    2 * (center*d) ≤ 2*x + u*d ∧ 2*x ≤ 2 * (center*d) + u*d
+
+theorem printedCovers {raw : String} {r : Reading} {d x : Nat}
+    (ok : parseDecimal raw = some r) (h : InBand raw d x) :
+    covers r.ticks r.radius d x := by
+  obtain ⟨a,b,hp,band⟩ := h
+  unfold parseDecimal at ok
+  rw [hp] at ok
+  by_cases hv : valid a b = true
+  · simp [hv] at ok
+    subst r
+    dsimp only at band
+    simp only [covers, encode, digitsSound, Nat.zero_mul, Nat.zero_add]
+    have bound := Nat.mul_le_mul_right d (halfWidthSound (10^(6-b.length))).1
+    rw [Nat.mul_assoc] at bound
+    omega
+  · simp [hv] at ok
+
+theorem printedWaldSound {stat raw : String} {w p : Reading}
+    {cut alpha d x y z : Nat} {v : Bool}
+    (hw : parseDecimal stat = some w) (hp : parseProbability raw = some p)
+    (hd : 0 < d) (hx : InBand stat d x) (hy : covers (1000*cut) 500 d y)
+    (hz : InBand raw d z)
+    (h : waldDecision w.ticks w.radius cut p.ticks p.radius alpha = some v) :
+    (decide (x > y) == decide (z ≤ alpha*d)) = v := by
+  have hraw : parseDecimal raw = some p := by
+    unfold parseProbability at hp
+    cases he : parseDecimal raw with
+    | none => simp [he, Option.filter] at hp
+    | some t =>
+      by_cases ht : t.ticks ≤ scale <;> simp [he, Option.filter, ht] at hp
+      rw [hp]
+  exact waldSound hd (printedCovers hw hx) hy (printedCovers hraw hz) h
+
+end Printed
 
 -- Numerical diagnostic only. Positive lower-gamma series (DLMF 8.7.3).
 -- For z <= 20, truncate after 128 updates; never used by the proof path.
